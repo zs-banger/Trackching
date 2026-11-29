@@ -81,13 +81,15 @@ SELECT t.id, t.kind, t.centavos, t.occurred_at,
        e.name AS event_name,
        t.note,
        a.color AS account_color,
-       (SELECT f.centavos FROM transfer_fee tf JOIN txn f ON f.id = tf.fee_txn_id WHERE tf.transfer_id = t.id) AS fee -- P4-21
+       f.centavos AS fee -- P4-21: the transfer's fee, NULL when it has none
 FROM txn t
 JOIN account a ON a.id = t.account_id
 LEFT JOIN account ta ON ta.id = t.to_account_id
 LEFT JOIN category c ON c.id = t.category_id
 LEFT JOIN category p ON p.id = c.parent_id
 LEFT JOIN event e ON e.id = t.event_id
+LEFT JOIN transfer_fee tf ON tf.transfer_id = t.id
+LEFT JOIN txn f ON f.id = tf.fee_txn_id
 WHERE t.kind <> 'IOU' -- IOU money shows in the list from P3-8
 ORDER BY t.occurred_at DESC, t.id DESC;
 
