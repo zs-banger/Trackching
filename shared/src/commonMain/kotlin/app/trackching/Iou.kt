@@ -64,8 +64,6 @@ fun interestOf(terms: IouTerms): Long = when (val i = terms.interest) {
 fun leftOf(terms: IouTerms, payments: List<Paid>): Long =
     terms.centavos + interestOf(terms) - payments.sumOf { it.principal + it.interest }
 
-fun isSettled(terms: IouTerms, payments: List<Paid>): Boolean = leftOf(terms, payments) <= 0
-
 /** Everything the New IOU sheet (P3-8) will collect. */
 data class NewIou(
     val kind: IouKind,

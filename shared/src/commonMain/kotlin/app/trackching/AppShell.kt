@@ -48,7 +48,6 @@ import app.trackching.db.Txn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.todayIn
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import trackching.shared.generated.resources.Res
@@ -182,14 +181,14 @@ private fun MainShell(
     var managingAccounts by remember { mutableStateOf(false) }
     var checkingIn by remember { mutableStateOf(false) }
     var reporting by remember { mutableStateOf(false) } // the REPORTS sheet (P4-8)
-    val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
-    val dueCount by remember(ledger) { ledger.dueCount(today) }.collectAsState(initial = 0)
-    val overdue by remember(ledger) { ledger.overdueCount(today) }.collectAsState(initial = 0)
+    val today = rememberToday() // audit #5: moves on at midnight and when the app comes back
+    val dueCount by remember(ledger, today) { ledger.dueCount(today) }.collectAsState(initial = 0)
+    val overdue by remember(ledger, today) { ledger.overdueCount(today) }.collectAsState(initial = 0)
     var newIou by remember { mutableStateOf<IouKind?>(null) }   // New IOU, starting on this kind (P3-8)
     var editingIou by remember { mutableStateOf<Long?>(null) }  // Edit IOU: its id (P3-8)
     var payingIou by remember { mutableStateOf<Long?>(null) }   // Record payment / Payment received / Hand back (P3-9)
-    // Once per app start: anything due opens the check-in.
-    LaunchedEffect(Unit) {
+    // Once per app start, and again on a new day: anything due opens the check-in.
+    LaunchedEffect(today) {
         if (ledger.dueRepeats(today).isNotEmpty() || ledger.dueInstallments(today).isNotEmpty() || ledger.dueCardPayments(today).isNotEmpty()) {
             checkingIn = true
         }
@@ -215,8 +214,8 @@ private fun MainShell(
             if (result == SnackbarResult.ActionPerformed) onUndo()
         }
     }
-    // P4-22: once per app start, the daily interest of the days since it was last saved.
-    LaunchedEffect(Unit) {
+    // P4-22: once per app start and each new day, the daily interest of the days since it was last saved.
+    LaunchedEffect(today) {
         val saved = ledger.creditInterest(today, TimeZone.currentSystemDefault())
         if (saved.txnIds.isNotEmpty()) {
             val amount = masked(formatAmount(saved.centavos, AmountKind.Transfer), hidden)
@@ -397,6 +396,7 @@ private fun MainShell(
                         backTo = page.from,
                         onBack = ::back,
                         onBillPaid = { message, paid -> showUndo(message) { ledger.undoBill(paid) } },
+                        onSaved = { message, id -> showUndo(message) { ledger.undo(id) } },
                     )
                     is Page.PersonIous -> PersonIousScreen(
                         ledger, today, page.personId, page.name, page.kind, onBack = ::back,

@@ -108,12 +108,12 @@ fun CheckInSheet(ledger: Ledger, onDismiss: () -> Unit) {
                         blocker != null ->
                             Text("Do ${monthDay(blocker.date)} first", color = c.ink2, fontSize = 13.sp)
                         else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            StickerButton("Save", primary = true, onClick = { save(i) })
-                            StickerButton("Skip", onClick = {
+                            StickerAction("Save", primary = true, size = StickerSize.Small, onClick = { save(i) })
+                            StickerAction("Skip", size = StickerSize.Small, onClick = {
                                 ledger.skipDue(due)
                                 checkIn.mark(i, RowState.Skipped)
                             })
-                            StickerButton("Edit", onClick = { editingRow = i })
+                            StickerAction("Edit", size = StickerSize.Small, onClick = { editingRow = i })
                         }
                     }
                 }
@@ -146,8 +146,8 @@ fun CheckInSheet(ledger: Ledger, onDismiss: () -> Unit) {
                             Text("Add a cash, bank or e-wallet account to pay from", color = c.ink2, fontSize = 13.sp)
                         else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                StickerButton("Save", primary = true, onClick = { saveCard(i) })
-                                StickerButton("Not yet", primary = cards.isNotYet(i), onClick = { cards.markNotYet(i) })
+                                StickerAction("Save", primary = true, size = StickerSize.Small, onClick = { saveCard(i) })
+                                StickerAction("Not yet", primary = cards.isNotYet(i), size = StickerSize.Small, onClick = { cards.markNotYet(i) })
                             }
                             if (cards.isNotYet(i)) Text("It stays here until you pay it.", color = c.ink2, fontSize = 13.sp)
                             cardError?.takeIf { it.first == i }?.let { Text(it.second, color = c.expense, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
@@ -182,12 +182,12 @@ fun CheckInSheet(ledger: Ledger, onDismiss: () -> Unit) {
                         blocker != null ->
                             Text("Do ${monthDay(LocalDate.parse(blocker.due_on))} first", color = c.ink2, fontSize = 13.sp)
                         else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            StickerButton("Save", primary = true, onClick = { savePart(i) })
-                            StickerButton("Skip", onClick = {
+                            StickerAction("Save", primary = true, size = StickerSize.Small, onClick = { savePart(i) })
+                            StickerAction("Skip", size = StickerSize.Small, onClick = {
                                 ledger.skipInstallment(due.id)
                                 parts.mark(i, RowState.Skipped)
                             })
-                            StickerButton("Edit", onClick = { editingPart = i })
+                            StickerAction("Edit", size = StickerSize.Small, onClick = { editingPart = i })
                         }
                     }
                     partError?.takeIf { it.first == i }?.let { Text(it.second, color = c.expense, fontSize = 13.sp) }
@@ -261,23 +261,6 @@ private fun DueWhen(date: LocalDate, today: LocalDate) {
 }
 
 /** P4-18: a small sticker button. Save is orange, Skip and Edit are plain. */
-@Composable
-private fun StickerButton(label: String, primary: Boolean = false, onClick: () -> Unit) {
-    val c = TrackchingTheme.colors
-    OffsetBlock(
-        Modifier.clickable(role = Role.Button, onClick = onClick),
-        color = if (primary) c.orange else c.band,
-        edge = c.blue,
-    ) {
-        Text(
-            label.uppercase(),
-            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            color = if (primary) c.onOrange else c.ink,
-            fontSize = 14.sp,
-            fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
-        )
-    }
-}
 
 /** Money in when they pay me, money out when I pay. */
 private fun partKind(due: DueInstallments): AmountKind =

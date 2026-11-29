@@ -2,6 +2,7 @@ package app.trackching
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -277,5 +280,79 @@ fun Modifier.heldStripes(stripe: Color, gap: Color): Modifier = this.clipToBound
     while (x < size.width) {
         drawLine(stripe, Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = width)
         x += step
+    }
+}
+
+/** How big a [StickerAction] is. Small sits in a row of its own size; the others fill their width. */
+enum class StickerSize(val font: TextUnit, val vertical: Dp) {
+    Small(14.sp, 8.dp),   // the check-in's Save, Skip and Edit
+    Medium(15.sp, 10.dp), // three in a row, like the credit page's actions
+    Large(17.sp, 12.dp),  // one or two in a row, like Settings' Back up now
+}
+
+/**
+ * The sticker button (Phase 4 audit #9: one for the check-in, the credit page and Settings).
+ * Orange when [primary], the card color otherwise, and grey while not [enabled].
+ */
+@Composable
+fun StickerAction(
+    label: String,
+    primary: Boolean = false,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    size: StickerSize = StickerSize.Large,
+    onClick: () -> Unit,
+) {
+    val c = TrackchingTheme.colors
+    OffsetBlock(
+        modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        color = when { !enabled -> c.line; primary -> c.orange; else -> c.band },
+        edge = if (enabled) c.blue else c.line,
+    ) {
+        Text(
+            label.uppercase(),
+            if (size == StickerSize.Small) Modifier.padding(horizontal = 14.dp, vertical = size.vertical)
+            else Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = size.vertical),
+            color = when { !enabled -> c.ink2; primary -> c.onOrange; else -> c.ink },
+            fontSize = size.font,
+            fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+        )
+    }
+}
+
+/** A setting's name and the line explaining it, with its switch. The whole row toggles. */
+@Composable
+fun SwitchRow(label: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val c = TrackchingTheme.colors
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!checked) }.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(label, color = c.ink, fontWeight = FontWeight.Bold)
+            Text(detail, color = c.ink2, fontSize = 13.sp)
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/** The big orange button at the bottom of a sheet, like SAVE ACCOUNT. Grey while it can't save. */
+@Composable
+fun SaveBlock(label: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = TrackchingTheme.colors
+    OffsetBlock(
+        modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        color = if (enabled) c.orange else c.line,
+        edge = if (enabled) c.blue else c.line,
+    ) {
+        Text(
+            label.uppercase(),
+            Modifier.padding(12.dp),
+            color = if (enabled) c.onOrange else c.ink2,
+            fontSize = 20.sp,
+            fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
+        )
     }
 }

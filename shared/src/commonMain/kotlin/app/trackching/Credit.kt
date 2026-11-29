@@ -81,3 +81,7 @@ const val TransferFeeNote = "Like ₱10 for InstaPay. Saved as spending under Fe
 
 /** P4-21: "₱10.00 fee" on a transfer's row. */
 fun feeLabel(fee: String): String = "$fee fee"
+
+/** Phase 4 audit #3, #4: the messages after Add charge and Borrow, both with Undo. */
+const val ChargeSaved = "Charge saved"
+fun borrowedFrom(card: String) = "Borrowed from $card"
