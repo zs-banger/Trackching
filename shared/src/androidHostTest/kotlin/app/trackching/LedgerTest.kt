@@ -368,6 +368,27 @@ class LedgerTest {
     }
 
     @Test
+    fun renameCategoryKeepsItsTransactions() {
+        val meals = category("Meals")
+        ledger.renameCategory(meals, "  Eating out ")
+        assertEquals("Eating out", db.categoryQueries.categoryById(meals).executeAsOne().name)
+    }
+
+    @Test
+    fun renameToATakenNameIsRejected() {
+        val health = ledger.addCategory("Health", "EXPENSE", null, CategoryColors[0], "💊")
+        assertFailsWith<IllegalArgumentException> { ledger.renameCategory(health, "transportation") }
+        assertFailsWith<IllegalArgumentException> { ledger.renameCategory(health, "   ") }
+    }
+
+    @Test
+    fun renameCanChangeOnlyTheCase() {
+        val health = ledger.addCategory("Health", "EXPENSE", null, CategoryColors[0], "💊")
+        ledger.renameCategory(health, "HEALTH")
+        assertEquals("HEALTH", db.categoryQueries.categoryById(health).executeAsOne().name)
+    }
+
+    @Test
     fun subcategoryOfASubcategoryIsRejected() {
         assertFailsWith<IllegalArgumentException> {
             ledger.addCategory("Spicy", "EXPENSE", category("Meals"), CategoryColors[0], "🍔")
