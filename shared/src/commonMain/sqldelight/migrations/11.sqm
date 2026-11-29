@@ -1,0 +1,5 @@
+-- P4-21: a transfer's fee (like ₱10 for InstaPay) is its own expense, linked here to its transfer.
+CREATE TABLE transfer_fee (
+    transfer_id INTEGER PRIMARY KEY REFERENCES txn(id),
+    fee_txn_id INTEGER NOT NULL UNIQUE REFERENCES txn(id)
+);

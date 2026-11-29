@@ -30,10 +30,10 @@ fun clockLabel(time: LocalTime): String {
  * A transfer names both accounts: "BPI → GCash · 9:00 AM".
  */
 @OptIn(ExperimentalTime::class)
-fun rowDetails(row: History, zone: TimeZone): String {
+fun rowDetails(row: History, zone: TimeZone, fee: String? = null): String {
     val account = if (row.to_account_name != null) "${row.account_name} → ${row.to_account_name}" else row.account_name
     val time = clockLabel(Instant.fromEpochMilliseconds(row.occurred_at).toLocalDateTime(zone).time)
-    return listOfNotNull(account, row.event_name, row.note.ifBlank { null }, time).joinToString(" · ")
+    return listOfNotNull(account, fee?.let(::feeLabel), row.event_name, row.note.ifBlank { null }, time).joinToString(" · ")
 }
 
 /** History after [shown] rows, for SEE MORE: the rows to draw and how many are left. */

@@ -41,7 +41,7 @@ class HomeTest {
     }
 
     private val hour = 60L * 60 * 1000
-    private fun row(id: Long, at: Long) = History(id, "EXPENSE", 100, at, "Meals", "Cash", null, 1, null, null, null, "", 0)
+    private fun row(id: Long, at: Long) = History(id, "EXPENSE", 100, at, "Meals", "Cash", null, 1, null, null, null, "", 0, null)
 
     @Test
     fun todayOnlyKeepsToday() {

@@ -15,7 +15,7 @@ class IncomeVsExpensesTest {
     private fun at(y: Int, m: Int, d: Int, h: Int = 12, min: Int = 0) =
         LocalDateTime(y, m, d, h, min).toInstant(zone).toEpochMilliseconds()
     private fun row(id: Long, kind: String, centavos: Long, at: Long) =
-        History(id, kind, centavos, at, null, "Cash", null, 1, null, null, null, "", 0)
+        History(id, kind, centavos, at, null, "Cash", null, 1, null, null, null, "", 0, null)
 
     @Test
     fun monthlyIsTheLastSixMonths() {
