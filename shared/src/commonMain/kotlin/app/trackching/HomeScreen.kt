@@ -3,165 +3,186 @@ package app.trackching
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.trackching.db.Balances
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 
-/** Home: balance and accounts, active events, top categories, today. Each section links to its tab. */
+/**
+ * Home, the Nov 4 design (P4-5): the total, what's running, this month's totals, and today.
+ * Accounts live on their own page now, so Home only links to it.
+ */
 @OptIn(ExperimentalTime::class)
 @Composable
-fun HomeScreen(ledger: Ledger, onOpen: (Tab) -> Unit, onLog: () -> Unit, onNewEvent: () -> Unit, onOpenAccounts: () -> Unit, onOpenEvent: (Long) -> Unit) {
-    val c = TrackchingTheme.colors
+fun HomeScreen(
+    ledger: Ledger,
+    onLog: () -> Unit,
+    onNewEvent: () -> Unit,
+    onOpenAccounts: () -> Unit,
+    onOpenEvent: (Long) -> Unit,
+    onOpenTxn: (Long) -> Unit,
+) {
     val zone = remember { TimeZone.currentSystemDefault() }
     val today = Clock.System.todayIn(zone)
-    val (monthFrom, monthUntil) = remember(today) { monthRange(today, zone) }
+    val weekStart = remember(ledger) { ledger.weekStart() }
 
     val loadedBalances by remember(ledger) { ledger.balances() }.collectAsState(initial = null)
     val loadedEvents by remember(ledger) { ledger.eventsWithTotals() }.collectAsState(initial = null)
-    val loadedMonths by remember(ledger, monthFrom) { ledger.monthTotals("EXPENSE", monthFrom, monthUntil) }
-        .collectAsState(initial = null)
+    val loadedExpenses by remember(ledger) { ledger.eventExpenses() }.collectAsState(initial = null)
+    val loadedRuns by remember(ledger) { ledger.allRuns() }.collectAsState(initial = null)
     val loadedHistory by remember(ledger) { ledger.history() }.collectAsState(initial = null)
 
-    // Wait for all four, so no section flashes "empty" or ₱ 0.00 while loading.
+    // Wait for everything, so no section flashes "empty" or ₱ 0.00 while loading.
     val balances = loadedBalances ?: return
     val events = loadedEvents ?: return
-    val months = loadedMonths ?: return
+    val expenses = loadedExpenses ?: return
+    val runs = loadedRuns ?: return
     val history = loadedHistory ?: return
 
-    val active = remember(events, today) { splitEvents(events, today).getValue(EventStatus.Active) }
-    val top = remember(months) { topCategories(groupCategories(months)) }
+    // The same numbers as the Events tab: a repeating event shows its current period, an occasional one its run.
+    val active = remember(events, expenses, runs, today, weekStart) {
+        withPeriodTotals(splitEvents(events, today, runs).getValue(EventStatus.Active), expenses, today, weekStart, zone)
+    }
+    // The same numbers as Transactions › This month.
+    val month = remember(history, today) { flowOf(inRange(history, monthRange(today, zone))) }
     val todays = remember(history, today) { todayRows(history, today, zone) }
-
-    var addingAccount by remember { mutableStateOf(false) }
-    var managing by remember { mutableStateOf(false) }
-    var adjusting by remember { mutableStateOf<Balances?>(null) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        // 1. BALANCE + accounts
-        Column(Modifier.clickable(role = Role.Button, onClick = onOpenAccounts), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { Tag("Balance") }
-                TextButton(onClick = { managing = true }) {
-                    Text("MANAGE", color = c.orangeInk, fontWeight = FontWeight.Bold)
-                }
-            }
-            val total = totalBalance(balances)
-            Amount(total, if (total < 0) AmountKind.Expense else AmountKind.Transfer, maxFontSize = 36.sp)
-            // Credit isn't money I have, so it's on Accounts and IOUs, not here (P3-12).
-            balances.filterNot { it.isCredit }.forEach { account ->
-                Row(
-                    Modifier.fillMaxWidth().clickable(role = Role.Button) { adjusting = account },
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.size(12.dp).background(Color(account.color)))
-                    Text(account.name, Modifier.weight(1f), color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Amount(
-                        account.balance,
-                        if (account.balance < 0) AmountKind.Expense else AmountKind.Transfer,
-                        maxFontSize = 20.sp,
-                    )
-                }
-            }
-            OffsetBlock(Modifier.fillMaxWidth().clickable(role = Role.Button) { addingAccount = true }) {
-                Text("+ ADD ACCOUNT", Modifier.padding(12.dp), color = c.onOrange, fontSize = 20.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
-            }
-        }
+        TotalBalance(totalBalance(balances), onOpenAccounts)
 
-        // 2. EVENTS
-        Section("Events", onOpen = { onOpen(Tab.Events) }) {
+        BoxedSection("What's up!") {
             if (active.isEmpty()) {
-                EmptyState("No active event", "New event", onNewEvent)
+                EmptyState("No event running", "New event", onNewEvent)
             }
             active.forEach { event ->
-                Row(Modifier.fillMaxWidth().clickable { onOpenEvent(event.id) }, verticalAlignment = Alignment.CenterVertically) {
-                    Text(event.name, Modifier.weight(1f), color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text(shown(formatAmount(event.spent, AmountKind.Transfer)), color = c.ink, fontSize = 17.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
-                }
+                RunningEvent(
+                    event,
+                    type = eventType(event).label,
+                    ends = endsLabel(endsOn(event, today, weekStart), today),
+                    onClick = { onOpenEvent(event.id) },
+                )
             }
         }
 
-        // 3. TOP CATEGORIES (bars relative to the biggest)
-        Section("Top categories", onOpen = { onOpen(Tab.Categories) }) {
-            if (top.isEmpty()) {
-                EmptyState("No spending this month yet", "Log an expense", onLog)
-            }
-            val biggest = top.firstOrNull()?.total ?: 0L
-            top.forEach { group ->
-                Bar(
-                    fraction = if (biggest == 0L) 0f else group.total.toFloat() / biggest,
-                    label = "${group.main.icon} ${group.main.name}",
-                ) {
-                    Text(
-                        shown(formatAmount(group.total, AmountKind.Transfer)),
-                        Modifier.padding(horizontal = 10.dp),
-                        color = c.ink,
-                        fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
-                    )
-                }
+        BoxedSection("Totals of the month") {
+            if (month.income == 0L && month.expenses == 0L) {
+                EmptyState("Nothing logged this month yet", "Log one", onLog)
+            } else {
+                MonthTotals(month.expenses, month.income, monthStamp(today))
             }
         }
 
-        // 4. TODAY
-        Section("Today", onOpen = { onOpen(Tab.Transactions) }) {
+        BoxedSection("Today's transactions") {
             if (todays.isEmpty()) {
                 EmptyState("Nothing logged today", "Log one", onLog)
             }
             todays.forEach { row ->
-                TxnRow(row, onClick = { onOpen(Tab.Transactions) })
+                TxnRow(row, onClick = { onOpenTxn(row.id) })
             }
         }
     }
+}
 
-    if (addingAccount) AccountSheet(ledger, onDismiss = { addingAccount = false })
-    if (managing) ManageAccountsSheet(ledger, onDismiss = { managing = false })
-    adjusting?.let { account ->
-        AdjustSheet(ledger, account.id, account.name, account.balance, onDismiss = { adjusting = null })
+/** One orange band: TOTAL BALANCE, the total, and › to Accounts. Credit isn't in it (P3-12). */
+@Composable
+private fun TotalBalance(total: Long, onOpen: () -> Unit) {
+    val c = TrackchingTheme.colors
+    OffsetBlock(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("TOTAL BALANCE", color = c.onOrange, style = StickerText)
+                Text(
+                    shown(formatAmount(total, if (total < 0) AmountKind.Expense else AmountKind.Transfer)),
+                    color = c.onOrange,
+                    fontSize = 36.sp,
+                    fontFamily = TrackchingTheme.fonts.condensed,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                )
+            }
+            Text("›", color = c.onOrange, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
-/** A Home section: a tappable header ("EVENTS  SEE ALL ›") over its content. */
+/** "Baguio trip / One-time · Ends Fri, 11/06" with its spending on the right. */
 @Composable
-private fun Section(title: String, onOpen: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+private fun RunningEvent(event: EventRow, type: String, ends: String, onClick: () -> Unit) {
     val c = TrackchingTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onOpen),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(1f)) { Tag(title) }
-            Text("SEE ALL ›", color = c.orangeInk, fontWeight = FontWeight.Bold)
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(event.name, color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$type · $ends", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
-        content()
+        Text(
+            shown(formatAmount(event.spent, AmountKind.Expense)),
+            color = c.expense,
+            fontSize = 20.sp,
+            fontFamily = TrackchingTheme.fonts.condensed,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Expenses and Income side by side, with the month in a blue stamp between them. */
+@Composable
+private fun MonthTotals(expenses: Long, income: Long, month: String) {
+    val c = TrackchingTheme.colors
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        MonthTotal("Expenses", expenses, AmountKind.Expense, c.expense, Modifier.weight(1f))
+        Text(
+            month,
+            Modifier.padding(horizontal = 8.dp).background(c.blue).padding(horizontal = 8.dp, vertical = 4.dp),
+            color = c.onBlue,
+            style = StickerText,
+        )
+        MonthTotal("Income", income, AmountKind.Income, c.income, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun MonthTotal(label: String, centavos: Long, kind: AmountKind, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+    val c = TrackchingTheme.colors
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label.uppercase(), color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        Text(
+            shown(formatAmount(centavos, kind)),
+            color = color,
+            fontSize = 22.sp,
+            fontFamily = TrackchingTheme.fonts.condensed,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+        )
     }
 }

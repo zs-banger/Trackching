@@ -65,6 +65,8 @@ fun AccountsScreen(
     var range by rememberSaveable { mutableStateOf(3) }           // 3, 6 or 12 months
     var focus by rememberSaveable { mutableStateOf<Long?>(null) } // an account's id, or null for "Total only"
     var managing by remember { mutableStateOf(false) }
+    var addingAccount by remember { mutableStateOf(false) }
+    var adjusting by remember { mutableStateOf<Balances?>(null) } // moved here from Home (P4-5)
 
     val total = totalBalance(balances)
     val shares = remember(balances) { accountShares(balances.map { it.balance }) }
@@ -97,6 +99,10 @@ fun AccountsScreen(
             Tag("Your", second = "accounts")
             balances.forEachIndexed { i, account ->
                 AccountShareRow(account, shares[i], total, held[account.id] ?: 0, onClick = { onOpenAccount(account) })
+            }
+            // Moved here from Home (P4-5).
+            OffsetBlock(Modifier.fillMaxWidth().clickable(role = Role.Button) { addingAccount = true }) {
+                Text("+ ADD ACCOUNT", Modifier.padding(12.dp), color = c.onOrange, fontSize = 20.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
             }
             if (held.isNotEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -168,7 +174,20 @@ fun AccountsScreen(
         Box(Modifier.padding(bottom = 80.dp)) // room for the + button
     }
 
-    if (managing) ManageAccountsSheet(ledger, onDismiss = { managing = false })
+    if (managing) {
+        ManageAccountsSheet(
+            ledger,
+            onDismiss = { managing = false },
+            onAdjust = { id ->
+                managing = false
+                adjusting = balances.firstOrNull { it.id == id }
+            },
+        )
+    }
+    if (addingAccount) AccountSheet(ledger, onDismiss = { addingAccount = false })
+    adjusting?.let { account ->
+        AdjustSheet(ledger, account.id, account.name, account.balance, onDismiss = { adjusting = null })
+    }
 }
 
 /** Color, name and type over a bar showing the balance, then its % of the total. */
