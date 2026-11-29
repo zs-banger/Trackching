@@ -104,3 +104,20 @@ class CardCheckIn(val rows: List<DueCardPayments>) {
 
     val waiting: Int get() = rows.indices.count { states[it] == RowState.Waiting && !isNotYet(it) }
 }
+
+/** P4-18: the check-in's words under its title. */
+const val CameDueNote = "These repeats came due. Nothing is saved until you say so, and each one is saved on its due date."
+
+/** P4-18: "Was due Sat, Oct 31" for a missed day, "Due today", or "Due Mon, Nov 2" for one coming up. */
+fun dueWhenLabel(date: kotlinx.datetime.LocalDate, today: kotlinx.datetime.LocalDate): String = when {
+    date < today -> "Was due ${weekdayDate(date)}"
+    date == today -> "Due today"
+    else -> "Due ${weekdayDate(date)}"
+}
+
+/** "Sat, Oct 31" */
+fun weekdayDate(date: kotlinx.datetime.LocalDate): String =
+    date.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() } + ", " + monthDay(date)
+
+/** P4-18: the big button's words. */
+fun saveAllLabel(waiting: Int): String = if (waiting == 1) "SAVE 1" else "SAVE ALL $waiting"
