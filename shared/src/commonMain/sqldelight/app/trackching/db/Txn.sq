@@ -14,6 +14,30 @@ CREATE TABLE txn (
 -- Makes "newest first" fast even with thousands of rows.
 CREATE INDEX txn_by_time ON txn(occurred_at);
 
+-- P4-21: a transfer's fee, saved as its own expense. See 11.sqm
+CREATE TABLE transfer_fee (
+    transfer_id INTEGER PRIMARY KEY REFERENCES txn(id),
+    fee_txn_id INTEGER NOT NULL UNIQUE REFERENCES txn(id)
+);
+
+linkFee:
+INSERT INTO transfer_fee(transfer_id, fee_txn_id) VALUES (?, ?);
+
+feeOf:
+SELECT f.* FROM transfer_fee tf JOIN txn f ON f.id = tf.fee_txn_id WHERE tf.transfer_id = ?;
+
+transferOfFee:
+SELECT transfer_id FROM transfer_fee WHERE fee_txn_id = ?;
+
+unlinkFee:
+DELETE FROM transfer_fee WHERE transfer_id = ?;
+
+backupFees:
+SELECT * FROM transfer_fee ORDER BY transfer_id;
+
+eraseFees:
+DELETE FROM transfer_fee;
+
 insert:
 INSERT INTO txn(kind, centavos, account_id, to_account_id, category_id, occurred_at)
 VALUES (?, ?, ?, ?, ?, ?);
@@ -56,7 +80,8 @@ SELECT t.id, t.kind, t.centavos, t.occurred_at,
        p.name AS main_name, -- P4-7: the main category when category_name is a sub, else NULL
        e.name AS event_name,
        t.note,
-       a.color AS account_color
+       a.color AS account_color,
+       (SELECT f.centavos FROM transfer_fee tf JOIN txn f ON f.id = tf.fee_txn_id WHERE tf.transfer_id = t.id) AS fee -- P4-21
 FROM txn t
 JOIN account a ON a.id = t.account_id
 LEFT JOIN account ta ON ta.id = t.to_account_id

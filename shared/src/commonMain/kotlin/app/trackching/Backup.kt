@@ -10,7 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
 /** Bump this when the file layout changes. Older apps then refuse newer files. 2: repeat rules (P3-1). 4: IOUs (P3-5). 5: repeating events (P3-4). 6: occasional events (P3-19). 7: IOUs that paid for something (P3-8). 8: installments (P3-17). 9: credit accounts' due day and minimum (P3-12). 10: card plans (P3-15). 11: notes on transactions and repeats (P4-6). */
-const val BackupFormat = 11
+const val BackupFormat = 12
 
 @Serializable
 data class BackupFile(
@@ -30,7 +30,11 @@ data class BackupFile(
     val cardPlans: List<CardPlanBackup> = emptyList(),
     val cardPayments: List<CardPaymentBackup> = emptyList(),
     val eventRuns: List<RunBackup> = emptyList(),
+    val transferFees: List<FeeBackup> = emptyList(), // P4-21, format 12
 )
+
+@Serializable
+data class FeeBackup(val transferId: Long, val feeTxnId: Long)
 
 @Serializable
 data class AccountBackup(

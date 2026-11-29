@@ -77,9 +77,9 @@ class BalanceHistoryTest {
     @Test
     fun historyForOneAccountIncludesTransfersIn() {
         val rows = listOf(
-            History(1, "EXPENSE", 100, 0, "Meals", "Cash", null, 1, null, null, null, "", 0),
-            History(2, "TRANSFER", 300, 0, null, "Cash", "GCash", 1, 2, null, null, "", 0),
-            History(3, "INCOME", 900, 0, "Salary", "BPI", null, 3, null, null, null, "", 0),
+            History(1, "EXPENSE", 100, 0, "Meals", "Cash", null, 1, null, null, null, "", 0, null),
+            History(2, "TRANSFER", 300, 0, null, "Cash", "GCash", 1, 2, null, null, "", 0, null),
+            History(3, "INCOME", 900, 0, "Salary", "BPI", null, 3, null, null, null, "", 0, null),
         )
         assertEquals(listOf(2L), historyFor(rows, 2).map { it.id })
         assertEquals(listOf(1L, 2L), historyFor(rows, 1).map { it.id })

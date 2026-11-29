@@ -55,7 +55,11 @@ fun TxnSheet(
     onDeleted: (Txn) -> Unit = {},
 ) {
     val c = TrackchingTheme.colors
-    val form = remember { editing?.let { TxnForm.from(it) } ?: TxnForm(ledger.lastAccountUsed()) }
+    val form = remember {
+        editing?.let { txn ->
+            TxnForm.from(txn).apply { ledger.feeOf(txn.id)?.let { fee = typedOf(it.centavos) } } // P4-21
+        } ?: TxnForm(ledger.lastAccountUsed())
+    }
     var saved by remember { mutableStateOf(false) }
     val accounts = remember { ledger.accountsFor(editing) }
     // When editing, show every category so the current one is visible.
@@ -196,6 +200,23 @@ fun TxnSheet(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            // P4-21: InstaPay and the like. Not on repeats yet: each one would need its own fee.
+            if (form.kind == AmountKind.Transfer && !form.repeat.on && editing?.repeat_id == null) {
+                Field("Fee (optional)") {
+                    OutlinedTextField(
+                        value = form.fee,
+                        onValueChange = { form.fee = it },
+                        placeholder = { Text("e.g. 10") },
+                        isError = form.feeCentavos == null,
+                        supportingText = {
+                            Text(if (form.feeCentavos == null) "The fee must be a number, like 10.00" else TransferFeeNote)
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
             Field("Date") {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val originalLabel = form.originalAt?.let { dayLabelOf(it) }
@@ -250,7 +271,7 @@ fun TxnSheet(
                         }
                         repeatActive -> askScope = edited   // the dialog below finishes the save
                         else -> {
-                            ledger.update(edited)
+                            ledger.update(edited, fee = form.feeCentavos ?: 0L)
                             close()
                         }
                     }
@@ -272,7 +293,7 @@ fun TxnSheet(
                     repeatRule != null && form.kind != AmountKind.Transfer && category != null ->
                         ledger.logRepeating(form.kind.name.uppercase(), form.centavos, account, null, category, at, event, repeatRule, note)
                     form.kind == AmountKind.Transfer && to != null ->
-                        ledger.logTransfer(form.centavos, account, to, at, note)
+                        ledger.logTransfer(form.centavos, account, to, at, note, fee = form.feeCentavos ?: 0L)
                     form.kind == AmountKind.Income && category != null ->
                         ledger.logIncome(form.centavos, category, account, at, event, note)
                     form.kind == AmountKind.Expense && category != null ->

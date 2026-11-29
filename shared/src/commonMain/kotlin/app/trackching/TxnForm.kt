@@ -73,10 +73,16 @@ class TxnForm(accountId: Long?, val editingId: Long? = null) {
 
     val centavos: Long get() = parseCentavos(typed) ?: 0L
 
+    /** P4-21: a transfer's fee, typed like "10". Blank = no fee. */
+    var fee by mutableStateOf("")
+
+    /** The fee in centavos: 0 when blank, null when it isn't a number. */
+    val feeCentavos: Long? get() = if (fee.isBlank()) 0L else parseCentavos(fee)
+
     /** Transfers need two different accounts; the others need a category. */
     val canSave: Boolean
         get() = centavos > 0 && accountId != null && when (kind) {
-            AmountKind.Transfer -> toAccountId != null && toAccountId != accountId
+            AmountKind.Transfer -> toAccountId != null && toAccountId != accountId && feeCentavos != null
             else -> categoryId != null
         }
 
