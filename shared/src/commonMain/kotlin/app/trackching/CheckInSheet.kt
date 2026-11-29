@@ -1,5 +1,9 @@
 package app.trackching
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -78,18 +82,20 @@ fun CheckInSheet(ledger: Ledger, onDismiss: () -> Unit) {
         }
     }
 
-    TrackchingSheet(title = "Check in", onDismiss = onDismiss) { close ->
+    TrackchingSheet(title = "Came due", onDismiss = onDismiss) { close ->
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (checkIn.rows.isEmpty() && parts.rows.isEmpty() && cards.rows.isEmpty()) {
                 Text("Nothing is due right now.", color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            } else {
+                Text(CameDueNote, color = c.ink2, fontSize = 14.sp)
             }
             checkIn.rows.forEachIndexed { i, due ->
                 val label = labels[due.rule.id] ?: RepeatLabel("Repeat", "")
                 Column(
-                    Modifier.fillMaxWidth().background(c.band).padding(12.dp),
+                    Modifier.fillMaxWidth().background(c.band).border(2.dp, c.blue).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     DueLine(label, due, checkIn.amountOf(i), today)
@@ -101,13 +107,13 @@ fun CheckInSheet(ledger: Ledger, onDismiss: () -> Unit) {
                             Text("Skipped, nothing saved", color = c.ink2, fontWeight = FontWeight.Bold)
                         blocker != null ->
                             Text("Do ${monthDay(blocker.date)} first", color = c.ink2, fontSize = 13.sp)
-                        else -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Chip("Save", selected = true, onClick = { save(i) })
-                            Chip("Skip", selected = false, onClick = {
+                        else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            StickerButton("Save", primary = true, onClick = { save(i) })
+                            StickerButton("Skip", onClick = {
                                 ledger.skipDue(due)
                                 checkIn.mark(i, RowState.Skipped)
                             })
-                            Chip("Edit", selected = false, onClick = { editingRow = i })
+                            StickerButton("Edit", onClick = { editingRow = i })
                         }
                     }
                 }
@@ -116,16 +122,17 @@ fun CheckInSheet(ledger: Ledger, onDismiss: () -> Unit) {
             cards.rows.forEachIndexed { i, due ->
                 val dueOn = LocalDate.parse(due.due_on)
                 Column(
-                    Modifier.fillMaxWidth().background(c.band).padding(12.dp),
+                    Modifier.fillMaxWidth().background(c.band).border(2.dp, c.blue).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("${due.name} · ${due.account}", color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             Text(
-                                "Payment ${due.n} of ${due.total_parts} · ${dayLabel(dueOn, today)}" + (payFromName?.let { " · from $it" } ?: ""),
+                                "Payment ${due.n} of ${due.total_parts}" + (payFromName?.let { " · from $it" } ?: ""),
                                 color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                             )
+                            DueWhen(dueOn, today)
                         }
                         Amount(due.centavos, AmountKind.Expense, maxFontSize = 18.sp)
                     }
@@ -138,9 +145,9 @@ fun CheckInSheet(ledger: Ledger, onDismiss: () -> Unit) {
                         payFrom == null ->
                             Text("Add a cash, bank or e-wallet account to pay from", color = c.ink2, fontSize = 13.sp)
                         else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Chip("Save", selected = true, onClick = { saveCard(i) })
-                                Chip("Not yet", selected = cards.isNotYet(i), onClick = { cards.markNotYet(i) })
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                StickerButton("Save", primary = true, onClick = { saveCard(i) })
+                                StickerButton("Not yet", primary = cards.isNotYet(i), onClick = { cards.markNotYet(i) })
                             }
                             if (cards.isNotYet(i)) Text("It stays here until you pay it.", color = c.ink2, fontSize = 13.sp)
                             cardError?.takeIf { it.first == i }?.let { Text(it.second, color = c.expense, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
@@ -152,16 +159,17 @@ fun CheckInSheet(ledger: Ledger, onDismiss: () -> Unit) {
             parts.rows.forEachIndexed { i, due ->
                 val dueOn = LocalDate.parse(due.due_on)
                 Column(
-                    Modifier.fillMaxWidth().background(c.band).padding(12.dp),
+                    Modifier.fillMaxWidth().background(c.band).border(2.dp, c.blue).padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(due.title(), color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             Text(
-                                "Payment ${due.n} of ${due.total_parts} · ${dayLabel(dueOn, today)}",
+                                "Payment ${due.n} of ${due.total_parts}",
                                 color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                             )
+                            DueWhen(dueOn, today)
                         }
                         Amount(parts.amountOf(i), partKind(due), maxFontSize = 18.sp)
                     }
@@ -173,13 +181,13 @@ fun CheckInSheet(ledger: Ledger, onDismiss: () -> Unit) {
                             Text("Skipped, nothing paid", color = c.ink2, fontWeight = FontWeight.Bold)
                         blocker != null ->
                             Text("Do ${monthDay(LocalDate.parse(blocker.due_on))} first", color = c.ink2, fontSize = 13.sp)
-                        else -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Chip("Save", selected = true, onClick = { savePart(i) })
-                            Chip("Skip", selected = false, onClick = {
+                        else -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            StickerButton("Save", primary = true, onClick = { savePart(i) })
+                            StickerButton("Skip", onClick = {
                                 ledger.skipInstallment(due.id)
                                 parts.mark(i, RowState.Skipped)
                             })
-                            Chip("Edit", selected = false, onClick = { editingPart = i })
+                            StickerButton("Edit", onClick = { editingPart = i })
                         }
                     }
                     partError?.takeIf { it.first == i }?.let { Text(it.second, color = c.expense, fontSize = 13.sp) }
@@ -189,32 +197,33 @@ fun CheckInSheet(ledger: Ledger, onDismiss: () -> Unit) {
                 Tag("Coming up this week", Modifier.padding(top = 8.dp))
                 upcoming.forEach { due ->
                     val label = labels[due.rule.id] ?: RepeatLabel("Repeat", "")
-                    DueLine(label, due, due.rule.centavos, today, Modifier.background(c.band).padding(12.dp))
+                    DueLine(label, due, due.rule.centavos, today, Modifier.background(c.band).border(2.dp, c.line).padding(12.dp))
                 }
             }
         }
 
-        Row(
-            Modifier.fillMaxWidth().padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        // P4-18: one big orange button. "Later" is gone: the close button leaves without saving.
+        val waiting = checkIn.waiting + parts.waiting + (if (payFrom != null) cards.waiting else 0)
+        OffsetBlock(
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 14.dp).clickable(role = Role.Button) {
+                if (waiting > 0) {
+                    // Oldest first, so each repeat's earlier date is always saved before its later one.
+                    checkIn.rows.indices.forEach { if (checkIn.canAct(it)) save(it) }
+                    parts.rows.indices.forEach { if (parts.canAct(it)) savePart(it) }
+                    cards.rows.indices.forEach { if (cards.canSaveAll(it)) saveCard(it) }
+                } else {
+                    close()
+                }
+            },
         ) {
-            val waiting = checkIn.waiting + parts.waiting + (if (payFrom != null) cards.waiting else 0)
-            if (waiting > 0) {
-                OffsetBlock(Modifier.weight(1f)) {
-                    TextButton(onClick = {
-                        // Oldest first, so each repeat's earlier date is always saved before its later one.
-                        checkIn.rows.indices.forEach { if (checkIn.canAct(it)) save(it) }
-                        parts.rows.indices.forEach { if (parts.canAct(it)) savePart(it) }
-                        cards.rows.indices.forEach { if (cards.canSaveAll(it)) saveCard(it) }
-                    }) { Text("SAVE ALL ($waiting)", color = c.ink, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold) }
-                }
-                TextButton(onClick = close) { Text("Later", fontWeight = FontWeight.Bold) }
-            } else {
-                OffsetBlock(Modifier.weight(1f)) {
-                    TextButton(onClick = close) { Text("DONE", color = c.ink, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold) }
-                }
-            }
+            Text(
+                if (waiting > 0) saveAllLabel(waiting) else "DONE",
+                Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                color = c.onOrange,
+                fontSize = 22.sp,
+                fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 
@@ -239,6 +248,37 @@ fun CheckInSheet(ledger: Ledger, onDismiss: () -> Unit) {
     }
 }
 
+/** P4-18: "Was due Sat, Oct 31" in orange, "Due today" in the plain text color. */
+@Composable
+private fun DueWhen(date: LocalDate, today: LocalDate) {
+    val c = TrackchingTheme.colors
+    Text(
+        dueWhenLabel(date, today),
+        color = if (date < today) c.orangeInk else c.ink,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+    )
+}
+
+/** P4-18: a small sticker button. Save is orange, Skip and Edit are plain. */
+@Composable
+private fun StickerButton(label: String, primary: Boolean = false, onClick: () -> Unit) {
+    val c = TrackchingTheme.colors
+    OffsetBlock(
+        Modifier.clickable(role = Role.Button, onClick = onClick),
+        color = if (primary) c.orange else c.band,
+        edge = c.blue,
+    ) {
+        Text(
+            label.uppercase(),
+            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            color = if (primary) c.onOrange else c.ink,
+            fontSize = 14.sp,
+            fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
+        )
+    }
+}
+
 /** Money in when they pay me, money out when I pay. */
 private fun partKind(due: DueInstallments): AmountKind =
     if (due.kind == IouKind.OWED.name) AmountKind.Income else AmountKind.Expense
@@ -250,7 +290,8 @@ private fun DueLine(label: RepeatLabel, due: DueRepeat, centavos: Long, today: L
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label.title, color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text("${label.subtitle} · ${dayLabel(due.date, today)}", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(label.subtitle, color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            DueWhen(due.date, today)
         }
         Amount(centavos, kindOf(due.rule.kind), maxFontSize = 18.sp)
     }
