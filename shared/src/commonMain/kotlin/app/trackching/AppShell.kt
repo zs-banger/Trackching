@@ -350,13 +350,22 @@ private fun MainShell(
                             onOpenDueSoon = { open(Page.DueSoon) },
                             onNew = { newIou = it },
                             onOpenIou = { open(Page.IouDetail(it, "IOUs")) },
-                            onBillPaid = { message, paid -> showUndo(message) { ledger.undoBill(paid) } },
+                            onOpenCredit = { open(Page.CreditAccount(it, "IOUs")) },
                         )
                     }
                     Page.Accounts -> AccountsScreen(
                         ledger,
                         onBack = ::back,
                         onOpenAccount = { open(Page.AccountHistory(it.id, it.name)) },
+                        onOpenCredit = { open(Page.CreditAccount(it, "Accounts")) },
+                    )
+                    is Page.CreditAccount -> CreditScreen(
+                        ledger,
+                        cardId = page.id,
+                        today = today,
+                        backTo = page.from,
+                        onBack = ::back,
+                        onBillPaid = { message, paid -> showUndo(message) { ledger.undoBill(paid) } },
                     )
                     is Page.PersonIous -> PersonIousScreen(
                         ledger, today, page.personId, page.name, page.kind, onBack = ::back,

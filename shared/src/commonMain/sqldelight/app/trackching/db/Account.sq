@@ -39,6 +39,13 @@ ORDER BY a.sort_order, a.id;
 nameTaken:
 SELECT COUNT(*) FROM account WHERE name = ? COLLATE NOCASE;
 
+-- P4-16: the pencil on a credit account's page.
+updateCredit:
+UPDATE account SET name = ?, color = ?, due_day = ?, minimum_centavos = ? WHERE id = ?;
+
+nameTakenByOther:
+SELECT COUNT(*) FROM account WHERE name = ? COLLATE NOCASE AND id != ?;
+
 lastId:
 SELECT last_insert_rowid();
 

@@ -1758,6 +1758,47 @@ class LedgerTest {
         assertEquals(2, ledger.dueCardPayments(d(3, 15)).size)
     }
 
+    // P4-16: a credit account's page
+
+    @Test
+    fun waitingInterestIsThePlansInterestNotYetCharged() {
+        val bpi = card()
+        earphones(bpi)
+        assertEquals(38_400, db.creditQueries.waitingInterest(bpi).executeAsOne())
+    }
+
+    @Test
+    fun paymentsToTheCardAreNewestFirst() {
+        val bpi = card(owed = 10_000)
+        fund()
+        ledger.payOtherCharges(bpi, 2_000, cash(), 200)
+        ledger.payOtherCharges(bpi, 3_000, cash(), 300)
+        val paid = db.creditQueries.paymentsTo(bpi).executeAsList()
+        assertEquals(listOf(3_000L, 2_000L), paid.map { it.centavos })
+        assertEquals(db.accountQueries.nameOf(cash()).executeAsOne(), paid.first().from_name)
+    }
+
+    @Test
+    fun thePencilChangesTheCardsTerms() {
+        val bpi = card()
+        ledger.updateCreditAccount(bpi, "  BPI Gold ", AccountColors[2], 5, null)
+        val saved = db.accountQueries.creditAccounts().executeAsList().single { it.id == bpi }
+        assertEquals("BPI Gold", saved.name)
+        assertEquals(AccountColors[2], saved.color)
+        assertEquals(5L, saved.due_day)
+        assertEquals(null, saved.minimum_centavos)
+    }
+
+    @Test
+    fun thePencilKeepsNamesUnique() {
+        val bpi = card()
+        ledger.updateCreditAccount(bpi, "bpi card", AccountColors.first(), 20, 50_000) // its own name, new case
+        val other = ledger.addAccount("GCash", AccountType.EWallet, AccountColors[1], 0)
+        assertFailsWith<IllegalArgumentException> { ledger.updateCreditAccount(bpi, "gcash", AccountColors.first(), 20, null) }
+        assertFailsWith<IllegalArgumentException> { ledger.updateCreditAccount(bpi, "BPI", AccountColors.first(), 32, null) }
+        assertFailsWith<IllegalArgumentException> { ledger.updateCreditAccount(other, "Wallet", AccountColors.first(), null, null) }
+    }
+
     @Test
     fun otherChargesAreWhatsOwedBeyondThePlans() {
         val bpi = card(owed = 10_000)

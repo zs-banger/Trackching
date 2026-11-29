@@ -39,11 +39,14 @@ fun PayBillSheet(
     plans: List<CardPlanLine>,
     onDismiss: () -> Unit,
     onPaid: (String, BillPaid) -> Unit,
+    startPlanId: Long? = null, // P4-16: tapping a plan on the card's page starts on it
 ) {
     val c = TrackchingTheme.colors
     val other = remember { ledger.otherCharges(card.id) }
     // null = Other charges
-    var planId by remember { mutableStateOf(plans.firstOrNull()?.planId?.takeIf { other == 0L }) }
+    var planId by remember {
+        mutableStateOf(startPlanId?.takeIf { id -> plans.any { it.planId == id } } ?: plans.firstOrNull()?.planId?.takeIf { other == 0L })
+    }
     var count by remember { mutableStateOf(1) }
     var typed by remember { mutableStateOf(typedOf(other)) }
     val payFromAccounts = remember { ledger.accounts().filterNot { ledger.isCredit(it.id) } }
