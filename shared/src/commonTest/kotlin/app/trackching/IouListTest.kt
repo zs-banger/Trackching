@@ -68,4 +68,41 @@ class IouListTest {
         )
         assertEquals(listOf(2L, 1L), dueSoon(rows).map { it.id })
     }
+
+    @Test
+    fun aPersonKeepsTheOldestMissedDateAndTheNextOne() {
+        val line = tabOf(
+            listOf(row(1, due = d(3, 5)), row(2, due = d(2, 28)), row(3, due = d(3, 20)), row(4, due = d(3, 15))),
+            IouKind.OWE,
+        ).people.single()
+        assertEquals(d(2, 28), line.wasDue)
+        assertEquals(d(3, 15), line.nextDue)
+    }
+
+    @Test
+    fun overdueIsWhatTheRowSays() {
+        val line = PersonLine(1, "Juan", 10_000, overdue = true, count = 2, wasDue = d(2, 28), nextDue = d(3, 15))
+        assertEquals("▲ Overdue · was due Feb 28", personStatus(line, today))
+    }
+
+    @Test
+    fun otherwiseTheNextPayment() {
+        assertEquals("Due Mar 22 · in 12 days", personStatus(PersonLine(1, "Juan", 1, false, 1, nextDue = d(3, 22)), today))
+        assertEquals("Due Mar 10 · today", personStatus(PersonLine(1, "Juan", 1, false, 1, nextDue = d(3, 10)), today))
+    }
+
+    @Test
+    fun noDueDateCountsTheIous() {
+        assertEquals("1 IOU", personStatus(PersonLine(1, "Juan", 1, false, 1), today))
+        assertEquals("3 IOUs", personStatus(PersonLine(1, "Juan", 1, false, 3), today))
+    }
+
+    @Test
+    fun iOweAddsCreditAccounts() {
+        val rows = listOf(row(1, left = 10_000), row(2, IouKind.OWED, left = 4_000), row(3, IouKind.HOLDING, left = 500))
+        val totals = tabTotals(rows, creditOwed = 25_000)
+        assertEquals(35_000, totals[IouKind.OWE])
+        assertEquals(4_000, totals[IouKind.OWED])
+        assertEquals(500, totals[IouKind.HOLDING])
+    }
 }

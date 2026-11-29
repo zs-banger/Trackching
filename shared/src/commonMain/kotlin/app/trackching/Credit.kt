@@ -33,13 +33,14 @@ fun nextDueDate(dueDay: Int, today: LocalDate): LocalDate {
 fun creditDueLine(dueDay: Long?, today: LocalDate): String {
     if (dueDay == null) return "No due day set"
     val due = nextDueDate(dueDay.toInt(), today)
-    val days = today.daysUntil(due)
-    val whenText = when (days) {
-        0 -> "today"
-        1 -> "tomorrow"
-        else -> "in $days days"
-    }
-    return "Due ${monthDay(due)} · $whenText"
+    return "Due ${monthDay(due)} · ${dueIn(today.daysUntil(due))}"
+}
+
+/** "today", "tomorrow", "in 12 days". */
+fun dueIn(days: Int): String = when (days) {
+    0 -> "today"
+    1 -> "tomorrow"
+    else -> "in $days days"
 }
 
 /** What a statement charge is (P3-14). Each is saved under Fees & Charges in its own subcategory. */
