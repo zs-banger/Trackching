@@ -43,6 +43,9 @@ create:
 INSERT INTO category(name, kind, parent_id, color, icon, sort_order)
 VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM category));
 
+rename:
+UPDATE category SET name = ? WHERE id = ?;
+
 -- `IS` (not `=`) so that "parent_id IS NULL" matches main categories too.
 nameTaken:
 SELECT COUNT(*) FROM category
