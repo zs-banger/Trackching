@@ -38,6 +38,9 @@ kotlin {
             // P3-11 reminders: the once-a-day check, and notifications
             implementation(libs.androidx.work.runtime)
             implementation(libs.androidx.core.ktx)
+            // P5-1 app lock: fingerprint, face or the screen lock
+            implementation(libs.androidx.biometric)
+            implementation(libs.androidx.fragment)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)

@@ -2,13 +2,14 @@ package app.trackching
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.fragment.app.FragmentActivity
 
-class MainActivity : ComponentActivity() {
+/** A FragmentActivity so the app lock (P5-1) can show the fingerprint or screen lock prompt. */
+class MainActivity : FragmentActivity() {
     /** Where a tapped reminder asks to open (P3-11). Cleared once the app has gone there. */
     private var opening by mutableStateOf<ReminderTarget?>(null)
 

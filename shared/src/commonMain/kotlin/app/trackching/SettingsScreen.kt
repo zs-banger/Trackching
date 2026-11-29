@@ -116,6 +116,19 @@ fun SettingsScreen(
             )
         }
 
+        // P5-1
+        BoxedSection("Security", Modifier.padding(top = 8.dp)) {
+            val lock = rememberAppLock()
+            var lockOn by remember(ledger) { mutableStateOf(ledger.appLockOn()) }
+            SwitchRow(AppLockTitle, AppLockDetail, lockOn) { want ->
+                when {
+                    !want -> { lockOn = false; ledger.setAppLock(false) }
+                    !lock.available() -> message = NoScreenLock
+                    else -> lock.unlock { ok -> if (ok) { lockOn = true; ledger.setAppLock(true) } }
+                }
+            }
+        }
+
         BoxedSection("Backup", Modifier.padding(top = 8.dp)) {
             val lastInfo = lastBackupOf(last, today)
             Text(

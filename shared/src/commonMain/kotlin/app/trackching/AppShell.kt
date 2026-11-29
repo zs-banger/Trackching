@@ -26,6 +26,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +79,7 @@ enum class Tab(
 }
 
 /** The app: setup on first launch, the tabs after that. */
+@OptIn(ExperimentalTime::class)
 @Composable
 fun AppShell(
     database: TrackchingDatabase,
@@ -89,8 +92,28 @@ fun AppShell(
     var theme by remember(ledger) { mutableStateOf(ledger.theme()) }
     var generation by remember { mutableStateOf(0) }
     var justRestored by remember { mutableStateOf(false) }
+
+    // P5-1: the app lock. Only when the phone still has a lock to ask for, so nobody is locked out.
+    val appLock = rememberAppLock()
+    fun lockNeeded() = ledger.appLockOn() && appLock.available()
+    var locked by rememberSaveable { mutableStateOf(setupDone && lockNeeded()) }
+    var leftAt by rememberSaveable { mutableStateOf(0L) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { leftAt = Clock.System.now().toEpochMilliseconds() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (lockOnReturn(leftAt, Clock.System.now().toEpochMilliseconds()) && setupDone && lockNeeded()) {
+            locked = true
+            justRestored = false // "Restored" was already said
+        }
+        leftAt = 0L
+    }
+
     TrackchingTheme(theme) {
-        if (setupDone) {
+        if (setupDone && locked) {
+            LockScreen(onUnlock = {
+                if (!lockNeeded()) locked = false
+                else appLock.unlock { ok -> if (ok) locked = false }
+            })
+        } else if (setupDone) {
             key(generation) {
                 MainShell(
                     ledger,
