@@ -365,6 +365,67 @@ class LedgerTest {
         assertFalse(ledger.appLockOn())
     }
 
+    // Phase 4 cleanup
+
+    @Test
+    fun renamingAnAppMadeCategoryKeepsUsingIt() { // audit #1
+        val fee = ledger.transferFeeCategory()
+        ledger.renameCategory(fee, "Bank fees")
+        assertEquals(fee, ledger.transferFeeCategory())
+        val main = db.categoryQueries.categoryById(fee).executeAsOne().parent_id!!
+        ledger.renameCategory(main, "Charges")
+        val interest = ledger.chargeCategory(ChargeKind.Interest)
+        assertEquals(main, db.categoryQueries.categoryById(interest).executeAsOne().parent_id)
+    }
+
+    @Test
+    fun aDeletedAppMadeCategoryIsMadeAgain() { // audit #1
+        val fee = ledger.transferFeeCategory()
+        ledger.deleteCategory(fee, null)
+        val again = ledger.transferFeeCategory()
+        assertTrue(again != fee)
+        assertEquals("Transfer fee", db.categoryQueries.categoryById(again).executeAsOne().name)
+    }
+
+    @Test
+    fun restoringAnArchivedBankDoesntBackPayInterest() { // audit #2
+        val mari = mari()
+        ledger.setInterest(mari, 3250, taxed = true, today = d(11, 1), zone = utcZone)
+        ledger.archive(mari)
+        ledger.restoreAccount(mari, d(12, 1))
+        assertTrue(ledger.creditInterest(d(12, 1), utcZone).txnIds.isEmpty())
+        assertEquals(1, ledger.creditInterest(d(12, 2), utcZone).days) // Dec 1 only
+    }
+
+    @Test
+    fun anIouInPartsIsRemindedByItsPartsOnly() { // audit #6
+        inParts()
+        ledger.setReminder(ReminderSwitch.Ious, true)
+        val titles = ledger.reminders(d(3, 15)).map { it.title }
+        assertFalse("IOU due today" in titles)
+        assertTrue(titles.isNotEmpty())
+    }
+
+    @Test
+    fun aChargeCanBeUndone() { // audit #3
+        val bpi = card()
+        val id = ledger.addCharge(bpi, ChargeKind.Interest, 35_000, 1)
+        assertEquals(35_000L, owed(bpi))
+        ledger.undo(id)
+        assertEquals(0L, owed(bpi))
+    }
+
+    @Test
+    fun aLoanCanBeUndone() { // audit #4
+        val bpi = card()
+        val plan = NewCardPlan("Loan", listOf(PlannedPayment(d(2, 15), 100_000, 0)))
+        val id = ledger.borrow(bpi, 100_000, cash(), plan, 1)
+        ledger.undo(id)
+        assertEquals(0L, owed(bpi))
+        assertEquals(0L, ledger.balance(cash()))
+        assertTrue(ledger.dueCardPayments(d(3, 1)).isEmpty())
+    }
+
     @Test
     fun deleteThenRestoreIsExact() {
         val id = ledger.logExpense(12_000, category("Meals"), cash(), 1_234)

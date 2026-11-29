@@ -276,20 +276,6 @@ private fun Reminders(ledger: Ledger, switches: List<ReminderSwitch>, onRefused:
     }
 }
 
-@Composable
-internal fun SwitchRow(label: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    val c = TrackchingTheme.colors
-    Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!checked) }.padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(label, color = c.ink, fontWeight = FontWeight.Bold)
-            Text(detail, color = c.ink2, fontSize = 13.sp)
-        }
-        Switch(checked = checked, onCheckedChange = null)
-    }
-}
 
 /** P4-19: where to keep a backup file, under Backup. */
 const val KeepTheFile = "Keep the file somewhere safe, like Google Drive or Files. Restore replaces everything on this phone."
@@ -321,24 +307,6 @@ private fun LinkRow(label: String, detail: String, value: String, onClick: (() -
     }
 }
 
-@Composable
-internal fun StickerAction(label: String, primary: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val c = TrackchingTheme.colors
-    OffsetBlock(
-        modifier.clickable(role = Role.Button, onClick = onClick),
-        color = if (primary) c.orange else c.band,
-        edge = c.blue,
-    ) {
-        Text(
-            label,
-            Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            color = if (primary) c.onOrange else c.ink,
-            fontSize = 17.sp,
-            fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
 
 /** "1 account", "4 accounts". */
 fun plural(n: Long, one: String, many: String = one + "s"): String = "$n ${if (n == 1L) one else many}"

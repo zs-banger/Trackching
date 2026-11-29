@@ -38,6 +38,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
 import app.trackching.db.ManageList
 
 private val RowHeight = 56.dp
@@ -77,7 +80,7 @@ fun ManageAccountsSheet(ledger: Ledger, onDismiss: () -> Unit, onAdjust: ((Long)
                 Text("ARCHIVED", color = c.ink2, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 archived.forEach { account ->
                     AccountLine(account, Modifier.alpha(0.6f)) {
-                        TextButton(onClick = { ledger.restoreAccount(account.id) }) {
+                        TextButton(onClick = { ledger.restoreAccount(account.id, Clock.System.todayIn(TimeZone.currentSystemDefault())) }) {
                             Text("Restore", color = c.orangeInk, fontWeight = FontWeight.Bold)
                         }
                     }

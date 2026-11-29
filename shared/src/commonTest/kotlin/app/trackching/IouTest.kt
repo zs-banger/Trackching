@@ -19,15 +19,15 @@ class IouTest {
     @Test
     fun settlesAtZero() {
         val iou = terms(100_000)
-        assertFalse(isSettled(iou, listOf(Paid(99_999, 0))))
-        assertTrue(isSettled(iou, listOf(Paid(60_000, 0), Paid(40_000, 0))))
+        assertEquals(1, leftOf(iou, listOf(Paid(99_999, 0))))
+        assertEquals(0, leftOf(iou, listOf(Paid(60_000, 0), Paid(40_000, 0))))
     }
 
     @Test
     fun flatInterestIsAddedOnce() {
         val iou = terms(100_000, Interest.Flat(10_000))
         assertEquals(110_000, leftOf(iou, emptyList()))
-        assertTrue(isSettled(iou, listOf(Paid(100_000, 10_000))))
+        assertEquals(0, leftOf(iou, listOf(Paid(100_000, 10_000))))
     }
 
     @Test
