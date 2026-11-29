@@ -83,9 +83,8 @@ fun AccountsScreen(
         }
         Tag("Accounts")
 
-        // Total balance
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("TOTAL BALANCE", color = c.ink2, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        // P4-11: TOTAL BALANCE, NET WORTH, YOUR ACCOUNTS, CREDIT, BALANCE OVER TIME, each in a box.
+        BoxedSection("Total balance") {
             Amount(total, if (total < 0) AmountKind.Expense else AmountKind.Transfer, maxFontSize = 36.sp)
             // P3-10: how much of it is really mine. Accounts only, never Home.
             val hidden = LocalAmountsHidden.current
@@ -94,9 +93,10 @@ fun AccountsScreen(
             }
         }
 
+        worth?.let { NetWorthCard(it) }
+
         // Your accounts: one bar each, sized by its share of the total
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Tag("Your", second = "accounts")
+        BoxedSection("Your", second = "accounts") {
             balances.forEachIndexed { i, account ->
                 AccountShareRow(account, shares[i], total, held[account.id] ?: 0, onClick = { onOpenAccount(account) })
             }
@@ -113,8 +113,7 @@ fun AccountsScreen(
         }
 
         if (credit.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Tag("Credit")
+            BoxedSection("Credit") {
                 credit.forEach { card ->
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.size(12.dp).background(Color(card.color)))
@@ -127,8 +126,6 @@ fun AccountsScreen(
                 }
             }
         }
-
-        worth?.let { NetWorthCard(it) }
 
         // Balance over time
         val months = remember(today, range) { lastMonths(today, zone, range) }
@@ -229,12 +226,7 @@ private fun AccountShareRow(account: Balances, percent: Int, total: Long, held: 
 /** P3-10: what I'm worth after debts, one line for each part. */
 @Composable
 private fun NetWorthCard(worth: NetWorth) {
-    val c = TrackchingTheme.colors
-    Column(
-        Modifier.fillMaxWidth().background(c.band).border(1.5.dp, c.blue).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text("NET WORTH", color = c.ink2, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    BoxedSection("Net worth") {
         Amount(worth.worth, if (worth.worth < 0) AmountKind.Expense else AmountKind.Transfer, maxFontSize = 30.sp)
         WorthLine("Total balance", worth.total, AmountKind.Transfer)
         WorthLine("Owed to me", worth.owedToMe, AmountKind.Income)
