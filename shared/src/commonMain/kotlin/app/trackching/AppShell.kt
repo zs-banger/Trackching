@@ -1,10 +1,8 @@
 package app.trackching
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +12,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -22,7 +21,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -50,9 +48,13 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import trackching.shared.generated.resources.Res
 import trackching.shared.generated.resources.ic_categories
+import trackching.shared.generated.resources.ic_chart
 import trackching.shared.generated.resources.ic_events
+import trackching.shared.generated.resources.ic_eye
+import trackching.shared.generated.resources.ic_eye_off
 import trackching.shared.generated.resources.ic_home
 import trackching.shared.generated.resources.ic_ious
+import trackching.shared.generated.resources.ic_settings
 import trackching.shared.generated.resources.ic_transactions
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
@@ -193,22 +195,29 @@ private fun MainShell(
                     Modifier
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(horizontal = 8.dp),
+                        .padding(start = 16.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    if (tab == Tab.Home && pages.isEmpty()) {
-                        TextButton(onClick = { open(Page.Settings) }) {
-                            Text("⚙", color = c.ink, fontSize = 22.sp)
+                    Wordmark(Modifier.weight(1f))
+                    if (tab == Tab.Transactions && pages.isEmpty()) {
+                        IconButton(onClick = { open(Page.IncomeVsExpenses) }) {
+                            Icon(painterResource(Res.drawable.ic_chart), contentDescription = "Reports", tint = c.ink)
                         }
-                    } else {
-                        Spacer(Modifier)
                     }
-                    TextButton(onClick = {
+                    IconButton(onClick = {
                         hidden = !hidden
                         ledger.setAmountsHidden(hidden)
                     }) {
-                        Text(if (hidden) "SHOW ₱" else "HIDE ₱", color = c.orangeInk, fontWeight = FontWeight.Bold)
+                        Icon(
+                            painterResource(if (hidden) Res.drawable.ic_eye_off else Res.drawable.ic_eye),
+                            contentDescription = if (hidden) "Show amounts" else "Hide amounts",
+                            tint = c.ink,
+                        )
+                    }
+                    if (pages.lastOrNull() != Page.Settings) {
+                        IconButton(onClick = { open(Page.Settings) }) {
+                            Icon(painterResource(Res.drawable.ic_settings), contentDescription = "Settings", tint = c.ink)
+                        }
                     }
                 }
             },
@@ -326,6 +335,7 @@ private fun MainShell(
                         theme = theme,
                         onTheme = onTheme,
                         onBack = ::back,
+                        backTo = tab.label,
                         onManageAccounts = { managingAccounts = true },
                         onManageCategories = {
                             pages = emptyList()
