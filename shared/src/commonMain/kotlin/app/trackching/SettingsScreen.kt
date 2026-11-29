@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -43,6 +47,7 @@ const val PublicCodeUrl = "https://github.com/zs-banger/Trackching"
 fun SettingsScreen(
     ledger: Ledger,
     version: String,
+    devTools: Boolean = false,
     theme: ThemeChoice,
     onTheme: (ThemeChoice) -> Unit,
     onBack: () -> Unit,
@@ -62,6 +67,8 @@ fun SettingsScreen(
     val today = Clock.System.todayIn(zone)
     var last by remember(ledger) { mutableStateOf(ledger.lastBackup()) }
     var message by remember { mutableStateOf<String?>(null) }      // a refused file, or a failed save
+    var addingSamples by remember { mutableStateOf(false) } // P5-3
+    val scope = rememberCoroutineScope()
     var toRestore by remember { mutableStateOf<BackupFile?>(null) } // a good file, waiting for "Restore"
     var eraseAfter by remember { mutableStateOf(false) }           // "Back up first" was tapped
 
@@ -171,6 +178,21 @@ fun SettingsScreen(
             )
             LinkRow("Version", "The version you're running", version, onClick = null)
             LinkRow("Public code", "Anyone can read how Trackching works", "GitHub ›") { uri.openUri(PublicCodeUrl) }
+        }
+
+        // P5-3: only in the Dev app, to see how Trackching copes with years of use.
+        if (devTools) {
+            BoxedSection("Dev app only", Modifier.padding(top = 8.dp)) {
+                Text("Adds about 10,000 made-up transactions over the last 5 years.", color = c.ink2, fontSize = 13.sp)
+                StickerAction(if (addingSamples) "Adding…" else "Add sample data", enabled = !addingSamples) {
+                    addingSamples = true
+                    scope.launch {
+                        val added = withContext(Dispatchers.Default) { ledger.addSampleData(today, zone) }
+                        addingSamples = false
+                        message = "Added ${plural(added, "sample transaction")}."
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(16.dp))

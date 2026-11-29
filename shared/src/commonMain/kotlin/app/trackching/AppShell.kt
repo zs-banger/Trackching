@@ -87,6 +87,7 @@ fun AppShell(
     version: String = "",
     opening: ReminderTarget? = null,   // a tapped reminder (P3-11)
     onOpened: () -> Unit = {},
+    devTools: Boolean = false,         // P5-3: the Dev app's sample data button. Never on in the release app
 ) {
     val ledger = remember(database) { Ledger(database) }
     var setupDone by remember(ledger) { mutableStateOf(ledger.setupDone()) }
@@ -119,6 +120,7 @@ fun AppShell(
                 MainShell(
                     ledger,
                     version = version,
+                    devTools = devTools,
                     theme = theme,
                     onTheme = { theme = it; ledger.setTheme(it) },
                     onErased = { theme = ThemeChoice.Dark; justRestored = false; setupDone = false },
@@ -152,6 +154,7 @@ fun AppShell(
 private fun MainShell(
     ledger: Ledger,
     version: String,
+    devTools: Boolean,
     theme: ThemeChoice,
     onTheme: (ThemeChoice) -> Unit,
     onErased: () -> Unit,
@@ -419,6 +422,7 @@ private fun MainShell(
                     Page.Settings -> SettingsScreen(
                         ledger,
                         version = version,
+                        devTools = devTools,
                         theme = theme,
                         onTheme = onTheme,
                         onBack = ::back,
