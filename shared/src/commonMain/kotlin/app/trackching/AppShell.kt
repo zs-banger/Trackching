@@ -297,11 +297,14 @@ private fun MainShell(
                     null -> when (tab) {
                         Tab.Home -> HomeScreen(
                             ledger,
-                            onOpen = { tab = it },
                             onLog = { adding = true },
                             onNewEvent = { addingEvent = true },
                             onOpenAccounts = { open(Page.Accounts) },
                             onOpenEvent = { open(Page.EventDetail(it, "Home")) },
+                            onOpenTxn = { id ->
+                                snackbar.currentSnackbarData?.dismiss()
+                                editing = ledger.get(id)
+                            },
                         )
 
                         Tab.Transactions -> TransactionsScreen(

@@ -86,7 +86,7 @@ ORDER BY a.sort_order, a.id;
 
 -- Every account, archived last, for the Manage screen.
 manageList:
-SELECT id, name, color, archived
+SELECT id, name, color, archived, type
 FROM account
 ORDER BY archived, sort_order, id;
 
