@@ -65,6 +65,7 @@ fun CategoriesScreen(ledger: Ledger, onLog: () -> Unit) {
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 96.dp), // room for the + button
     ) {
+        item { StickerTitle("Categories") }
         item {
             Row(
                 Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 8.dp),
