@@ -39,6 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -250,7 +252,7 @@ private fun MainShell(
                     if (tab == Tab.Transactions && pages.isEmpty()) {
                         // P4-8: Reports and things waiting for an OK, with the bottom bar's badge.
                         IconButton(onClick = { reporting = true }) {
-                            BadgedBox(badge = { if (dueCount > 0) Badge { Text("$dueCount") } }) {
+                            BadgedBox(badge = { if (dueCount > 0) Badge(Modifier.clearAndSetSemantics {}) { Text("$dueCount") } }) {
                                 Icon(
                                     painterResource(Res.drawable.ic_chart),
                                     contentDescription = if (dueCount > 0) "Reports, $dueCount waiting" else "Reports",
@@ -306,8 +308,9 @@ private fun MainShell(
                             enabled = t.enabled,
                             icon = {
                                 BadgedBox(badge = {
-                                    if (t == Tab.Transactions && dueCount > 0) Badge { Text("$dueCount") }
-                                    if (t == Tab.Ious && overdue > 0) Badge { Text("$overdue") }
+                                    // P5-2: TalkBack says "Transactions, 3 waiting", not just "3".
+                                    if (t == Tab.Transactions && dueCount > 0) Badge(Modifier.clearAndSetSemantics { contentDescription = "$dueCount waiting" }) { Text("$dueCount") }
+                                    if (t == Tab.Ious && overdue > 0) Badge(Modifier.clearAndSetSemantics { contentDescription = "$overdue overdue" }) { Text("$overdue") }
                                 }) {
                                     Icon(painterResource(t.icon), contentDescription = null)
                                 }

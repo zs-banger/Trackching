@@ -277,6 +277,7 @@ private fun EventBanner(name: String, tag: String?, stamp: String) {
             fontFamily = TrackchingTheme.fonts.condensed,
             fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

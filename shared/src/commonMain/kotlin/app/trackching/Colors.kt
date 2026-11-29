@@ -20,7 +20,9 @@ data class TrackchingColors(
     val track: Color,     // the empty part of a bar
     val income: Color,
     val expense: Color,
-    val alert: Color,
+    val alert: Color,     // red behind white text, like the overdue label and the swipe's Delete
+    val alertInk: Color,  // red used AS TEXT, like ERASE ALL DATA; lighter in dark mode so it stays readable
+    val blueInk: Color,   // blue used AS TEXT, like a link; lighter in dark mode so it stays readable
     val onBlue: Color = Color(0xFFFFFFFF),   // text on blue
     val onOrange: Color = Color(0xFF111111), // text on orange or on a track
 )
@@ -38,8 +40,10 @@ val DarkColors = TrackchingColors(
     orangeInk = Color(0xFFFFAB00),
     track = Color(0xFFFFFFFF),
     income = Color(0xFF3DDC6A),
-    expense = Color(0xFFFF3B30),
+    expense = Color(0xFFFF5A50), // P5-2: a touch lighter than FF3B30, so it passes 4.5:1 on the grey background
     alert = Color(0xFFD42A20),
+    alertInk = Color(0xFFFF6259),
+    blueInk = Color(0xFF5C93FF),
 )
 
 val LightColors = TrackchingColors(
@@ -54,9 +58,11 @@ val LightColors = TrackchingColors(
     orange = Color(0xFFFFAB00),
     orangeInk = Color(0xFF8A5200),
     track = Color(0xFFE3E6EC),
-    income = Color(0xFF11873A),
-    expense = Color(0xFFD42A20),
+    income = Color(0xFF0D7331),  // P5-2: darker than 11873A, so it passes 4.5:1 on the grey background
+    expense = Color(0xFFC0261D), // P5-2: darker than D42A20, for the same reason
     alert = Color(0xFFD42A20),
+    alertInk = Color(0xFFC0261D),
+    blueInk = Color(0xFF0F4CCB),
 )
 
 val LocalTrackchingColors = staticCompositionLocalOf { DarkColors }

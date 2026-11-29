@@ -220,7 +220,7 @@ private fun PersonRow(line: PersonLine, today: LocalDate, onClick: () -> Unit) {
                 fontWeight = if (line.wasDue != null) FontWeight.Bold else FontWeight.Normal,
             )
         }
-        Text(shown(formatAmount(line.left, AmountKind.Transfer)), color = c.ink, fontSize = 20.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
+        AmountText(line.left, AmountKind.Transfer, color = c.ink, fontSize = 20.sp)
     }
 }
 
@@ -250,7 +250,7 @@ fun IouLine(row: IouRow, showPerson: Boolean, onClick: (() -> Unit)? = null) {
         }
         if (row.overdue) OverdueLabel()
         if (!row.settled) {
-            Text(shown(formatAmount(row.left, AmountKind.Transfer)), color = c.ink, fontSize = 18.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
+            AmountText(row.left, AmountKind.Transfer, color = c.ink, fontSize = 18.sp)
         }
     }
 }
@@ -261,7 +261,7 @@ private fun OverdueLabel() {
     Text(
         "OVERDUE",
         Modifier.background(c.alert).padding(horizontal = 8.dp, vertical = 2.dp),
-        color = c.onOrange, fontSize = 12.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
+        color = c.onBlue, fontSize = 12.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
     )
 }
 

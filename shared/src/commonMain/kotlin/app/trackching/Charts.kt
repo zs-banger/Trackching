@@ -148,13 +148,7 @@ fun RankedBars(
                     height = 26.dp,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(
-                        shown(formatAmount(row.centavos, AmountKind.Transfer)),
-                        color = c.onOrange,
-                        fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Clip,
-                    )
+                    AmountText(row.centavos, AmountKind.Transfer, color = c.onOrange, fontSize = 16.sp)
                 }
                 Text(
                     "${percents[i]}%",
