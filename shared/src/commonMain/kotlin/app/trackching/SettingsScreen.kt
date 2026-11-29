@@ -264,7 +264,7 @@ private fun Reminders(ledger: Ledger, switches: List<ReminderSwitch>, onRefused:
 }
 
 @Composable
-private fun SwitchRow(label: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(label: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val c = TrackchingTheme.colors
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!checked) }.padding(vertical = 8.dp),
@@ -309,7 +309,7 @@ private fun LinkRow(label: String, detail: String, value: String, onClick: (() -
 }
 
 @Composable
-private fun StickerAction(label: String, primary: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun StickerAction(label: String, primary: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = TrackchingTheme.colors
     OffsetBlock(
         modifier.clickable(role = Role.Button, onClick = onClick),

@@ -45,6 +45,8 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
+import app.trackching.db.Account_interest
 
 /** A deleted event and the transactions it had, so Undo can put both back. */
 /** What Undo needs after a run's dates are changed or deleted (P3-20): the run as it was, and what got untagged. */
@@ -191,6 +193,66 @@ class Ledger(private val db: TrackchingDatabase) {
         if (repeatId != null && db.txnQueries.countForRepeat(repeatId).executeAsOne() == 0L) {
             db.repeatRuleQueries.delete(repeatId)
         }
+    }
+
+    /** P4-22: Income › Interest › Savings. Made if it's not there. */
+    fun savingsInterestCategory(): Long = subcategory("INCOME", "Interest", "Savings", 0xFF6B93D6)
+
+    /** P4-22: an account's daily interest, or null when it has none. */
+    fun interestOf(accountId: Long): Account_interest? = db.interestQueries.ofAccount(accountId).executeAsOneOrNull()
+
+    /**
+     * P4-22: sets a bank's or e-wallet's daily interest, or turns it off with a null [rateThousandths].
+     * Days before today are saved first at the old rate, so the new one counts from today (saved tomorrow).
+     */
+    fun setInterest(accountId: Long, rateThousandths: Long?, taxed: Boolean, today: LocalDate, zone: TimeZone) = db.transaction {
+        val type = db.accountQueries.typeOf(accountId).executeAsOneOrNull()
+        require(type == AccountType.Bank.dbName || type == AccountType.EWallet.dbName) { "Only a bank or e-wallet earns daily interest" }
+        require(rateThousandths == null || rateThousandths in 1..MaxInterestRate * 1000L) { RateError }
+        creditInterest(today, zone, accountId)
+        if (rateThousandths == null) {
+            db.interestQueries.remove(accountId)
+        } else {
+            val yesterday = today.minus(1, DateTimeUnit.DAY)
+            db.interestQueries.put(accountId, rateThousandths, if (taxed) 1 else 0, yesterday.toString())
+        }
+    }
+
+    /**
+     * P4-22: saves the interest of every day up to yesterday that isn't saved yet, one income per day,
+     * at the end of that day. Each day counts the interest of the days before it. Runs when the app opens.
+     */
+    fun creditInterest(today: LocalDate, zone: TimeZone, onlyAccount: Long? = null): InterestSaved = db.transactionWithResult {
+        val yesterday = today.minus(1, DateTimeUnit.DAY)
+        val ids = mutableListOf<Long>()
+        val days = mutableSetOf<LocalDate>()
+        var total = 0L
+        val waiting = db.interestQueries.waiting(yesterday.toString()).executeAsList()
+            .filter { onlyAccount == null || it.account_id == onlyAccount }
+        if (waiting.isNotEmpty()) {
+            val category = savingsInterestCategory()
+            waiting.forEach { rule ->
+                var day = LocalDate.parse(rule.credited_through).plus(1, DateTimeUnit.DAY)
+                while (day <= yesterday) {
+                    val until = day.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone).toEpochMilliseconds()
+                    val balance = db.interestQueries.balanceBefore(until = until, accountId = rule.account_id).executeAsOne()
+                    val amount = dailyInterest(balance, rule.rate_thousandths, rule.taxed == 1L)
+                    if (amount > 0) {
+                        ids += insert("INCOME", amount, rule.account_id, null, category, until - 1, note = DailyInterestNote)
+                        days += day
+                        total += amount
+                    }
+                    day = day.plus(1, DateTimeUnit.DAY)
+                }
+                db.interestQueries.setCreditedThrough(yesterday.toString(), rule.account_id)
+            }
+        }
+        InterestSaved(ids, days.size, total)
+    }
+
+    /** P4-22: Undo on "Saved 3 days of interest". They're gone and aren't saved again. */
+    fun undoInterest(saved: InterestSaved) = db.transaction {
+        saved.txnIds.forEach { db.txnQueries.delete(it) }
     }
 
     /** The category grid: most used first. */
@@ -1039,6 +1101,10 @@ class Ledger(private val db: TrackchingDatabase) {
         if (kind == "INCOME") subcategory("INCOME", "Interest", "From IOUs", 0xFF6B93D6)
         else chargeCategory(ChargeKind.Interest)
 
+    /** An account's type, or null if it's gone. */
+    fun accountType(accountId: Long): AccountType? =
+        db.accountQueries.typeOf(accountId).executeAsOneOrNull()?.let { t -> AccountType.entries.firstOrNull { it.dbName == t } }
+
     /** Whether an account is a card or lender (P3-12). */
     fun isCredit(accountId: Long): Boolean = db.accountQueries.typeOf(accountId).executeAsOneOrNull() == AccountType.Credit.dbName
 
@@ -1232,6 +1298,7 @@ class Ledger(private val db: TrackchingDatabase) {
         db.transaction {
             db.iouQueries.eraseAll() // first: an IOU points at its transaction
             db.txnQueries.eraseFees() // and a transfer fee at both of its transactions
+            db.interestQueries.eraseAll() // and daily interest at its account
             db.creditQueries.eraseAll() // and a card plan at its account
             db.txnQueries.eraseAll()
             db.repeatRuleQueries.eraseAll()
@@ -1286,6 +1353,9 @@ class Ledger(private val db: TrackchingDatabase) {
             CardPaymentBackup(it.id, it.plan_id, it.n, it.due_on, it.centavos, it.interest_centavos, it.interest_txn_id, it.paid_txn_id)
         },
         transferFees = db.txnQueries.backupFees().executeAsList().map { FeeBackup(it.transfer_id, it.fee_txn_id) },
+        interest = db.interestQueries.backupAll().executeAsList().map {
+            InterestBackup(it.account_id, it.rate_thousandths, it.taxed == 1L, it.credited_through)
+        },
     )
 
     /** Replaces everything with the backup. All or nothing: if any row fails, the old data stays. */
@@ -1338,6 +1408,9 @@ class Ledger(private val db: TrackchingDatabase) {
                 )
             }
             file.transferFees.forEach { db.txnQueries.linkFee(it.transferId, it.feeTxnId) }
+            file.interest.forEach {
+                db.interestQueries.put(it.accountId, it.rateThousandths, if (it.taxed) 1 else 0, it.creditedThrough)
+            }
             file.settings.forEach { (key, value) -> db.settingQueries.put(key, value) }
 
             db.settingQueries.put("setup_done", "true") // a restored phone never shows setup again

@@ -192,6 +192,14 @@ private fun MainShell(
             if (result == SnackbarResult.ActionPerformed) onUndo()
         }
     }
+    // P4-22: once per app start, the daily interest of the days since it was last saved.
+    LaunchedEffect(Unit) {
+        val saved = ledger.creditInterest(today, TimeZone.currentSystemDefault())
+        if (saved.txnIds.isNotEmpty()) {
+            val amount = masked(formatAmount(saved.centavos, AmountKind.Transfer), hidden)
+            showUndo(interestSavedMessage(saved.days, amount)) { ledger.undoInterest(saved) }
+        }
+    }
     // P4-9: a swipe in Transactions. Linked ones stay, with the Edit sheet's message; the row springs back.
     fun swipeDelete(id: Long): Boolean {
         ledger.linkedTo(id)?.let { why ->
@@ -407,6 +415,7 @@ private fun MainShell(
                         onLog = { adding = true },
                         account = page.accountId,
                         onBack = ::back,
+                        header = { InterestCard(ledger, page.accountId, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) },
                     )
                     Page.IncomeVsExpenses -> IncomeVsExpensesScreen(
                         ledger,
