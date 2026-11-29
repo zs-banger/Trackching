@@ -43,7 +43,7 @@ android {
         }
         release {
             isMinifyEnabled = false
-            // Until P4-4 sets up a real release key. Fine for your own phone, never for the Play Store.
+            // Until P5-4 sets up a real release key. Fine for your own phone, never for the Play Store.
             signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

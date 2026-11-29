@@ -1095,7 +1095,7 @@ class Ledger(private val db: TrackchingDatabase) {
 
     fun theme(): ThemeChoice =
         ThemeChoice.entries.find { it.name == db.settingQueries.get("theme").executeAsOneOrNull() }
-            ?: ThemeChoice.System
+            ?: ThemeChoice.Dark // P4-4: a new install starts in Dark
 
     fun setTheme(choice: ThemeChoice) {
         db.settingQueries.put("theme", choice.name)

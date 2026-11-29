@@ -1,5 +1,6 @@
 package app.trackching
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -33,6 +35,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -94,7 +97,7 @@ fun AppShell(
                     version = version,
                     theme = theme,
                     onTheme = { theme = it; ledger.setTheme(it) },
-                    onErased = { theme = ThemeChoice.System; justRestored = false; setupDone = false },
+                    onErased = { theme = ThemeChoice.Dark; justRestored = false; setupDone = false },
                     onRestored = {
                         theme = ledger.theme()
                         justRestored = true
@@ -224,8 +227,25 @@ private fun MainShell(
             bottomBar = {
                 NavigationBar {
                     Tab.entries.forEach { t ->
+                        val selected = t == tab
                         NavigationBarItem(
-                            selected = t == tab,
+                            selected = selected,
+                            // P4-4: the selected tab is a solid blue sticker with an orange edge.
+                            modifier = if (selected) {
+                                Modifier
+                                    .padding(start = 2.dp, top = 6.dp, end = 6.dp, bottom = 9.dp)
+                                    .offsetShadow(c.orange, x = 4.dp, y = 3.dp)
+                                    .background(c.blue)
+                            } else {
+                                Modifier
+                            },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = c.onBlue,
+                                selectedTextColor = c.onBlue,
+                                indicatorColor = Color.Transparent, // no Material pill; the block is the highlight
+                                unselectedIconColor = c.ink2,
+                                unselectedTextColor = c.ink2,
+                            ),
                             onClick = {
                                 snackbar.currentSnackbarData?.dismiss() // an Undo belongs to the tab it came from
                                 tab = t
