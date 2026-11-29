@@ -158,6 +158,7 @@ private fun MainShell(
     var runSheet by remember { mutableStateOf<RunSheetFor?>(null) } // new or changed dates of an occasional event (P3-19, P3-20)
     var managingAccounts by remember { mutableStateOf(false) }
     var checkingIn by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) } // the REPORTS sheet (P4-8)
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
     val dueCount by remember(ledger) { ledger.dueCount(today) }.collectAsState(initial = 0)
     val overdue by remember(ledger) { ledger.overdueCount(today) }.collectAsState(initial = 0)
@@ -203,8 +204,15 @@ private fun MainShell(
                 ) {
                     Wordmark(Modifier.weight(1f))
                     if (tab == Tab.Transactions && pages.isEmpty()) {
-                        IconButton(onClick = { open(Page.IncomeVsExpenses) }) {
-                            Icon(painterResource(Res.drawable.ic_chart), contentDescription = "Reports", tint = c.ink)
+                        // P4-8: Reports and things waiting for an OK, with the bottom bar's badge.
+                        IconButton(onClick = { reporting = true }) {
+                            BadgedBox(badge = { if (dueCount > 0) Badge { Text("$dueCount") } }) {
+                                Icon(
+                                    painterResource(Res.drawable.ic_chart),
+                                    contentDescription = if (dueCount > 0) "Reports, $dueCount waiting" else "Reports",
+                                    tint = c.ink,
+                                )
+                            }
                         }
                     }
                     IconButton(onClick = {
@@ -314,9 +322,6 @@ private fun MainShell(
                                 editing = ledger.get(id)
                             },
                             onLog = { adding = true },
-                            onOpenReports = { open(Page.IncomeVsExpenses) },
-                            waiting = dueCount,
-                            onCheckIn = { checkingIn = true },
                             title = "Transactions",
                         )
 
@@ -479,6 +484,14 @@ private fun MainShell(
             }
             if (managingAccounts) {
                 ManageAccountsSheet(ledger, onDismiss = { managingAccounts = false })
+            }
+            if (reporting) {
+                ReportsSheet(
+                    waiting = dueCount,
+                    onIncomeVsExpenses = { reporting = false; open(Page.IncomeVsExpenses) },
+                    onPending = { reporting = false; checkingIn = true },
+                    onDismiss = { reporting = false },
+                )
             }
             if (checkingIn) {
                 CheckInSheet(ledger, onDismiss = { checkingIn = false })
