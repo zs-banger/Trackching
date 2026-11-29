@@ -1,6 +1,12 @@
 package app.trackching
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,55 +59,69 @@ fun IousScreen(
     var borrowing by remember { mutableStateOf<CreditAccounts?>(null) }
     val plans by remember(ledger) { ledger.cardPlanLines() }.collectAsState(initial = emptyList())
 
+    val totals = remember(rows, credit) { tabTotals(rows, totalOwed(credit)) }
+    val showCredit = kind == IouKind.OWE && credit.isNotEmpty()
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "title") { StickerTitle("IOUs") }
+        // P4-15: three tab cards, each with its total, so all three show at once.
         item(key = "tabs") {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SegmentedTabs(IouKind.entries, kind, { kind = it; showSettled = false }, { it.tabLabel() })
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Total ${kind.tabLabel().lowercase()}", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text(shown(formatAmount(view.total, AmountKind.Transfer)), color = c.ink, fontSize = 28.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
-                    }
-                    TextButton(onClick = onOpenDueSoon) {
-                        Text("DUE SOON ›", color = c.orangeInk, fontWeight = FontWeight.Bold)
-                    }
+            Row(
+                Modifier.fillMaxWidth().selectableGroup().padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                IouKind.entries.forEach { k ->
+                    TabCard(k, totals[k] ?: 0L, selected = k == kind, onClick = { kind = k; showSettled = false }, Modifier.weight(1f))
+                }
+            }
+            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                TextButton(onClick = onOpenDueSoon) {
+                    Text("DUE SOON ›", color = c.orangeInk, fontWeight = FontWeight.Bold)
                 }
             }
         }
-        if (view.people.isEmpty() && !(kind == IouKind.OWE && credit.isNotEmpty())) {
+        if (view.people.isEmpty() && !showCredit) {
             item(key = "empty") {
                 EmptyState(emptyMessage(kind), newLabel(kind), { onNew(kind) }, Modifier.padding(horizontal = 16.dp))
             }
         }
-        items(view.people, key = { "person-${it.personId}" }) { line ->
-            PersonRow(line, onClick = { onOpenPerson(line, kind) })
-        }
-        // P3-12: what I owe cards and lenders, under I owe.
-        if (kind == IouKind.OWE && credit.isNotEmpty()) {
-            item(key = "credit-title") {
-                Text(
-                    "CREDIT",
-                    Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
-                    color = c.ink2, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                )
+        // P3-12, P4-15: cards and lenders come first under I owe.
+        if (showCredit) {
+            item(key = "credit") {
+                BoxedSection("Credit accounts", Modifier.padding(horizontal = 16.dp)) {
+                    credit.forEach { card ->
+                        CreditRow(card, today, plans.filter { it.accountId == card.id }, onCharge = { charging = card }, onPay = { paying = card }, onBorrow = { borrowing = card })
+                    }
+                }
             }
-            items(credit, key = { "credit-${it.id}" }) { card ->
-                CreditRow(card, today, plans.filter { it.accountId == card.id }, onCharge = { charging = card }, onPay = { paying = card }, onBorrow = { borrowing = card })
+        }
+        if (view.people.isNotEmpty()) {
+            item(key = "people") {
+                BoxedSection(peopleBoxTitle(kind), Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    view.people.forEach { line ->
+                        PersonRow(line, today, onClick = { onOpenPerson(line, kind) })
+                    }
+                }
             }
         }
         if (view.settled.isNotEmpty()) {
             item(key = "settled") {
-                Row(
-                    Modifier.fillMaxWidth().clickable { showSettled = !showSettled }.padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("Settled (${view.settled.size})", color = c.ink2, fontWeight = FontWeight.Bold)
-                    Text(if (showSettled) "▲" else "▼", color = c.ink2)
+                BoxedSection("Settled", Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable(onClickLabel = if (showSettled) "Hide" else "Show") { showSettled = !showSettled }
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            if (view.settled.size == 1) "1 settled IOU" else "${view.settled.size} settled IOUs",
+                            color = c.ink2, fontWeight = FontWeight.Bold,
+                        )
+                        Text(if (showSettled) "▲" else "▼", color = c.ink2)
+                    }
+                    if (showSettled) {
+                        view.settled.forEach { IouLine(it, showPerson = true, onClick = { onOpenIou(it.id) }) }
+                    }
                 }
-            }
-            if (showSettled) {
-                items(view.settled, key = { "iou-${it.id}" }) { IouLine(it, showPerson = true, onClick = { onOpenIou(it.id) }) }
             }
         }
     }
@@ -125,15 +145,42 @@ private fun newLabel(kind: IouKind) = when (kind) {
     IouKind.HOLDING -> "I'm holding money"
 }
 
-/** A card or lender: "₱X owed", when it's due, and the minimum. */
+/** P4-15: one of the three tab cards: I OWE, OWED TO ME, HOLDING and its total. */
+@Composable
+private fun TabCard(kind: IouKind, total: Long, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val c = TrackchingTheme.colors
+    OffsetBlock(
+        modifier.selectable(selected = selected, onClick = onClick, role = Role.Tab),
+        color = if (selected) c.orange else c.band,
+        edge = c.blue,
+    ) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
+            Text(
+                kind.tabLabel().uppercase(),
+                color = if (selected) c.onOrange else c.ink2,
+                fontSize = 13.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                shown(formatAmount(total, AmountKind.Transfer)),
+                color = if (selected) c.onOrange else c.ink,
+                fontSize = 17.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** A card or lender: its color, name, "Due Nov 15 · in 12 days", the minimum and what's owed. */
 @Composable
 private fun CreditRow(card: CreditAccounts, today: LocalDate, plans: List<CardPlanLine>, onCharge: () -> Unit, onPay: () -> Unit, onBorrow: () -> Unit) {
     val c = TrackchingTheme.colors
     Row(
-        Modifier.fillMaxWidth().background(c.band).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        Box(Modifier.size(12.dp).background(Color(card.color), CircleShape))
         Column(Modifier.weight(1f)) {
             Text(card.name, color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(creditDueLine(card.due_day, today), color = c.ink2, fontSize = 13.sp)
@@ -168,18 +215,23 @@ private fun CreditRow(card: CreditAccounts, today: LocalDate, plans: List<CardPl
 }
 
 @Composable
-private fun PersonRow(line: PersonLine, onClick: () -> Unit) {
+private fun PersonRow(line: PersonLine, today: LocalDate, onClick: () -> Unit) {
     val c = TrackchingTheme.colors
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).background(c.band).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.weight(1f)) {
             Text(line.person, color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (line.count == 1) "1 IOU" else "${line.count} IOUs", color = c.ink2, fontSize = 13.sp)
+            // P4-15: "▲ Overdue · was due Oct 31" in red, or the next payment.
+            Text(
+                personStatus(line, today),
+                color = if (line.wasDue != null) c.expense else c.ink2,
+                fontSize = 13.sp,
+                fontWeight = if (line.wasDue != null) FontWeight.Bold else FontWeight.Normal,
+            )
         }
-        if (line.overdue) OverdueLabel()
         Text(shown(formatAmount(line.left, AmountKind.Transfer)), color = c.ink, fontSize = 20.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
     }
 }
