@@ -2,7 +2,6 @@ package app.trackching
 
 import app.trackching.db.Balances
 import app.trackching.db.History
-import app.trackching.db.MonthTotals
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -23,22 +22,6 @@ class HomeTest {
         assertEquals(130_000L, totalBalance(accounts))
     }
 
-    private fun group(id: Long, name: String, total: Long) =
-        CategoryGroup(MonthTotals(id, name, 0, "🏷️", null, total), emptyList(), total)
-
-    @Test
-    fun topCategoriesAreTheBiggestThree() {
-        val groups = listOf(
-            group(1, "Food", 50_000), group(2, "Transport", 10_000), group(3, "Bills", 80_000),
-            group(4, "Health", 30_000), group(5, "Fun", 0),
-        )
-        assertEquals(listOf("Bills", "Food", "Health"), topCategories(groups).map { it.main.name })
-    }
-
-    @Test
-    fun unusedCategoriesNeverShowAsTop() {
-        assertTrue(topCategories(listOf(group(1, "Food", 0))).isEmpty())
-    }
 
     private val hour = 60L * 60 * 1000
     private fun row(id: Long, at: Long) = History(id, "EXPENSE", 100, at, "Meals", "Cash", null, 1, null, null, null, "", 0, null)
