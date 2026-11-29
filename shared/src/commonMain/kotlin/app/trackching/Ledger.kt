@@ -1317,6 +1317,36 @@ class Ledger(private val db: TrackchingDatabase) {
     }
 
     fun accountCount(): Long = db.accountQueries.countAll().executeAsOne()
+
+    /**
+     * P5-3, Dev app only: adds [sampleTransactions] across up to 3 of my accounts and my main categories,
+     * in one database transaction, so the screens update once at the end. Returns how many it added.
+     * Transfers are skipped when there's only one account.
+     */
+    fun addSampleData(today: LocalDate, zone: TimeZone): Long {
+        val accounts = db.accountQueries.active().executeAsList().map { it.id }.take(3)
+        val spending = mainCategories("EXPENSE").map { it.id }
+        val earning = mainCategories("INCOME").map { it.id }
+        require(accounts.isNotEmpty() && spending.isNotEmpty() && earning.isNotEmpty()) {
+            "Sample data needs an account and both kinds of category"
+        }
+        var added = 0L
+        db.transaction {
+            sampleTransactions(today, zone).forEach { t ->
+                val from = accounts[t.account % accounts.size]
+                when (t.kind) {
+                    "EXPENSE" -> insert("EXPENSE", t.centavos, from, null, spending[t.category % spending.size], t.occurredAt)
+                    "INCOME" -> insert("INCOME", t.centavos, from, null, earning[t.category % earning.size], t.occurredAt)
+                    else -> {
+                        if (accounts.size < 2) return@forEach
+                        insert("TRANSFER", t.centavos, accounts[0], accounts[1], null, t.occurredAt)
+                    }
+                }
+                added++
+            }
+        }
+        return added
+    }
     fun categoryCount(): Long = db.categoryQueries.countAll().executeAsOne()
 
     /** Erase all data: every transaction, event, category, account and setting. Setup runs again. */

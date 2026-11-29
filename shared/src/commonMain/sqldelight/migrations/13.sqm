@@ -1,0 +1,6 @@
+-- P5-3: indexes, so years of transactions stay quick to look up by account, event and category.
+-- They only speed up reading: no data changes.
+CREATE INDEX txn_by_account ON txn(account_id);
+CREATE INDEX txn_by_to_account ON txn(to_account_id);
+CREATE INDEX txn_by_event ON txn(event_id);
+CREATE INDEX txn_by_category ON txn(category_id);

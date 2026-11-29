@@ -14,6 +14,13 @@ CREATE TABLE txn (
 -- Makes "newest first" fast even with thousands of rows.
 CREATE INDEX txn_by_time ON txn(occurred_at);
 
+-- P5-3: an account's balance and page, an event's spending and a category's count
+-- look rows up by these instead of reading the whole table. See 13.sqm
+CREATE INDEX txn_by_account ON txn(account_id);
+CREATE INDEX txn_by_to_account ON txn(to_account_id);
+CREATE INDEX txn_by_event ON txn(event_id);
+CREATE INDEX txn_by_category ON txn(category_id);
+
 -- P4-21: a transfer's fee, saved as its own expense. See 11.sqm
 CREATE TABLE transfer_fee (
     transfer_id INTEGER PRIMARY KEY REFERENCES txn(id),

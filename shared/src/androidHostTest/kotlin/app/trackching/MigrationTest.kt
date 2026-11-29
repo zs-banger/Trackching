@@ -1,5 +1,6 @@
 package app.trackching
 
+import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import app.trackching.db.TrackchingDatabase
@@ -10,6 +11,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class MigrationTest {
 
@@ -195,5 +197,22 @@ class MigrationTest {
         assertEquals("", db.txnQueries.byId(1).executeAsOne().note)
         Ledger(db).addRepeat(RepeatRule(1, RepeatUnit.MONTH, LocalDate(2026, 1, 31)), "EXPENSE", 50_000, 1, null, null)
         assertEquals("", db.repeatRuleQueries.allRules().executeAsList().single().note)
+    }
+
+    @Test
+    fun upgradingAddsTheLookupIndexes() {
+        val driver = openCopyOfVersion1()
+        addOneExpense(driver)
+        TrackchingDatabase.Schema.migrate(driver, 1, TrackchingDatabase.Schema.version)
+
+        val indexes = driver.executeQuery(null, "SELECT name FROM sqlite_master WHERE type = 'index'", { cursor ->
+            val names = mutableListOf<String>()
+            while (cursor.next().value) names += cursor.getString(0)!!
+            QueryResult.Value(names)
+        }, 0).value
+        val wanted = listOf("txn_by_account", "txn_by_to_account", "txn_by_event", "txn_by_category")
+        assertTrue(indexes.containsAll(wanted), "Indexes: $indexes")
+        // The transaction is still there after the indexes are built.
+        assertEquals(1L, TrackchingDatabase(driver).txnQueries.countAll().executeAsOne())
     }
 }

@@ -54,10 +54,15 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
     val loaded by remember(ledger) { ledger.history() }.collectAsState(initial = null)
     val allRows = loaded ?: return // still loading: draw nothing for that split second
     val eventIds by remember(ledger, event) { ledger.eventTxnIds(event ?: -1) }.collectAsState(initial = null)
-    val rows = when {
-        account != null -> historyFor(allRows, account)
-        event != null -> rowsOfEvent(allRows, (eventIds ?: return).toSet())
-        else -> allRows
+    // P5-3: worked out once per change, not on every redraw. With years of data, a tab tap
+    // would otherwise filter (and compare) thousands of rows again.
+    val ids = if (event != null) eventIds ?: return else null
+    val rows = remember(allRows, account, ids) {
+        when {
+            account != null -> historyFor(allRows, account)
+            ids != null -> rowsOfEvent(allRows, ids.toSet())
+            else -> allRows
+        }
     }
     val zone = remember { TimeZone.currentSystemDefault() }
     val today = Clock.System.todayIn(zone)
