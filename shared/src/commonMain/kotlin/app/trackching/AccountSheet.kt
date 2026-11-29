@@ -28,6 +28,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+import kotlin.time.Clock
 
 /** "New account": name, type, color, starting balance. */
 @Composable
@@ -52,7 +55,11 @@ fun AccountSheet(ledger: Ledger, onDismiss: () -> Unit) {
                         val type = form.type
                         val starting = form.startingCentavos
                         if (type != null && starting != null) {
-                            ledger.addAccount(form.name, type, form.color, starting, form.dueDayNumber, form.minimumCentavos)
+                            val id = ledger.addAccount(form.name, type, form.color, starting, form.dueDayNumber, form.minimumCentavos)
+                            form.interestRate?.let { rate -> // P4-22
+                                val zone = TimeZone.currentSystemDefault()
+                                ledger.setInterest(id, rate, form.interest.taxed, Clock.System.todayIn(zone), zone)
+                            }
                             close()
                         }
                     }),
@@ -76,7 +83,7 @@ fun AccountSheet(ledger: Ledger, onDismiss: () -> Unit) {
  * Setup's first account holds money, so it leaves Credit out ([allowCredit]).
  */
 @Composable
-fun AccountFields(form: AccountForm, allowCredit: Boolean = true) {
+fun AccountFields(form: AccountForm, allowCredit: Boolean = true, allowInterest: Boolean = allowCredit) {
     val c = TrackchingTheme.colors
     OutlinedTextField(
         value = form.name,
@@ -145,6 +152,9 @@ fun AccountFields(form: AccountForm, allowCredit: Boolean = true) {
             modifier = Modifier.fillMaxWidth(),
         )
     }
+
+    // P4-22: a bank's or e-wallet's daily interest. Setup leaves it out; it's on the account's page later.
+    if (allowInterest && form.earnsInterest) InterestFields(form.interest)
 
     Text(form.error ?: "", color = c.expense, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 }

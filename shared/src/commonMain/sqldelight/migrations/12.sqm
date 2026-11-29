@@ -1,0 +1,7 @@
+-- P4-22: daily interest on a bank or e-wallet account, like MariBank's.
+CREATE TABLE account_interest (
+    account_id INTEGER PRIMARY KEY REFERENCES account(id),
+    rate_thousandths INTEGER NOT NULL CHECK (rate_thousandths > 0), -- % a year × 1000: 3.25% is 3250
+    taxed INTEGER NOT NULL DEFAULT 1, -- 1 = 20% tax is taken out first
+    credited_through TEXT NOT NULL -- the last day already saved, like 2026-11-29
+);

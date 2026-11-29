@@ -1,0 +1,49 @@
+-- P4-22: daily interest on a bank or e-wallet account. See 12.sqm
+CREATE TABLE account_interest (
+    account_id INTEGER PRIMARY KEY REFERENCES account(id),
+    rate_thousandths INTEGER NOT NULL CHECK (rate_thousandths > 0), -- % a year × 1000: 3.25% is 3250
+    taxed INTEGER NOT NULL DEFAULT 1, -- 1 = 20% tax is taken out first
+    credited_through TEXT NOT NULL -- the last day already saved, like 2026-11-29
+);
+
+put:
+INSERT OR REPLACE INTO account_interest(account_id, rate_thousandths, taxed, credited_through) VALUES (?, ?, ?, ?);
+
+remove:
+DELETE FROM account_interest WHERE account_id = ?;
+
+ofAccount:
+SELECT * FROM account_interest WHERE account_id = ?;
+
+-- The accounts still open, oldest first.
+waiting:
+SELECT i.* FROM account_interest i
+JOIN account a ON a.id = i.account_id
+WHERE a.archived = 0 AND i.credited_through < :yesterday
+ORDER BY i.account_id;
+
+setCreditedThrough:
+UPDATE account_interest SET credited_through = ? WHERE account_id = ?;
+
+-- Balance with everything before :until (the start of the next day).
+balanceBefore:
+SELECT CAST(a.starting_centavos + COALESCE(SUM(
+    CASE
+        WHEN t.kind = 'INCOME'   AND t.account_id    = a.id THEN  t.centavos
+        WHEN t.kind = 'EXPENSE'  AND t.account_id    = a.id THEN -t.centavos
+        WHEN t.kind = 'TRANSFER' AND t.account_id    = a.id THEN -t.centavos
+        WHEN t.kind = 'TRANSFER' AND t.to_account_id = a.id THEN  t.centavos
+        WHEN t.kind IN ('ADJUSTMENT', 'IOU') AND t.account_id = a.id THEN  t.centavos
+        ELSE 0
+    END
+), 0) AS INTEGER) AS balance
+FROM account a
+LEFT JOIN txn t ON (t.account_id = a.id OR t.to_account_id = a.id) AND t.occurred_at < :until
+WHERE a.id = :accountId
+GROUP BY a.id;
+
+backupAll:
+SELECT * FROM account_interest ORDER BY account_id;
+
+eraseAll:
+DELETE FROM account_interest;

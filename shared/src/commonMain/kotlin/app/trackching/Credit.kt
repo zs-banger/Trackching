@@ -72,3 +72,12 @@ fun payOffFirst(name: String, owed: Long): String =
 fun linkedToIou(person: String): String = "Part of the IOU with $person. Change it on the IOU."
 
 fun linkedToPlan(plan: String, account: String): String = "Part of $plan on $account. It changes with the plan."
+
+/** P4-21: a transfer's fee changes with its transfer. */
+const val FeeOfTransfer = "This is a transfer's fee. Edit the transfer to change it."
+
+/** P4-21: under the Fee field. */
+const val TransferFeeNote = "Like ₱10 for InstaPay. Saved as spending under Fees & Charges, from the same account."
+
+/** P4-21: "₱10.00 fee" on a transfer's row. */
+fun feeLabel(fee: String): String = "$fee fee"
