@@ -621,6 +621,17 @@ class LedgerTest {
     }
 
     @Test
+    fun newInstallStartsInDark() = assertEquals(ThemeChoice.Dark, ledger.theme())
+
+    @Test
+    fun aPickedThemeIsKept() {
+        ledger.setTheme(ThemeChoice.System)
+        assertEquals(ThemeChoice.System, ledger.theme())
+        ledger.setTheme(ThemeChoice.Light)
+        assertEquals(ThemeChoice.Light, ledger.theme())
+    }
+
+    @Test
     fun eraseAllEmptiesEveryTableAndUndoesSetup() {
         ledger.setAmountsHidden(true)
         ledger.setTheme(ThemeChoice.Dark)
@@ -636,7 +647,7 @@ class LedgerTest {
         assertEquals(0L, db.accountQueries.countAll().executeAsOne())
         assertEquals(0L, db.settingQueries.countAll().executeAsOne())
         assertFalse(ledger.setupDone())
-        assertEquals(ThemeChoice.System, ledger.theme())
+        assertEquals(ThemeChoice.Dark, ledger.theme())
         assertEquals(DayOfWeek.MONDAY, ledger.weekStart())
     }
 
