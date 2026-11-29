@@ -42,6 +42,7 @@ fun SettingsScreen(
     theme: ThemeChoice,
     onTheme: (ThemeChoice) -> Unit,
     onBack: () -> Unit,
+    backTo: String,
     onManageAccounts: () -> Unit,
     onManageCategories: () -> Unit,
     onErased: () -> Unit,
@@ -87,7 +88,7 @@ fun SettingsScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        BackLink("Home", onBack)
+        BackLink(backTo, onBack)
         Text("Settings", fontSize = 28.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold, color = c.ink)
 
         Group("Look")
