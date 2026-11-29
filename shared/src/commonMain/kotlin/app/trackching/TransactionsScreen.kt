@@ -45,10 +45,7 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
                        fixed: Bucket? = null,
                        startTab: TypeTab = TypeTab.All,
                        backTo: String = "Accounts",
-                       onOpenReports: (() -> Unit)? = null,
                        event: Long? = null,
-                       waiting: Int = 0,
-                       onCheckIn: () -> Unit = {},
                        title: String? = null,) {
     val c = TrackchingTheme.colors
     val loaded by remember(ledger) { ledger.history() }.collectAsState(initial = null)
@@ -88,19 +85,6 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 96.dp), // room for the + button
     ) {
-        if (waiting > 0) item {
-            Row(
-                Modifier.fillMaxWidth()
-                    .background(c.orange)
-                    .clickable(onClick = onCheckIn)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val things = if (waiting == 1) "1 thing" else "$waiting things" // repeats and IOU payments (P3-17)
-                Text("$things waiting for your OK", Modifier.weight(1f), color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("›", color = c.ink, fontSize = 20.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
-            }
-        }
         if (onBack != null) item { BackLink(backTo, onBack) }
         if (title != null) item { StickerTitle(title) }
         // P4-7: the type tabs come first, under the title.
@@ -122,7 +106,6 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
                         Text(fixed.title.uppercase(), color = c.ink2, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-                if (onOpenReports != null) ReportsCard(onOpenReports)
                 BoxedSection("History") {
                     if (days.isEmpty()) {
                         Text("Nothing here for ${fixed?.title ?: period.label.lowercase()}.", color = c.ink2, fontSize = 15.sp)
@@ -200,24 +183,5 @@ internal fun TxnRow(row: History, onClick: () -> Unit) {
             }
         }
         Text(shown(amountText), color = amountColor, fontSize = 20.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-    }
-}
-
-/** "Reports" with its one link for now. Month in review and Pending join it later. */
-@Composable
-private fun ReportsCard(onOpenIncomeVsExpenses: () -> Unit) {
-    val c = TrackchingTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Tag("Reports")
-        Row(
-            Modifier.fillMaxWidth()
-                .background(c.band)
-                .clickable(onClick = onOpenIncomeVsExpenses)
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Income vs Expenses", Modifier.weight(1f), color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text("›", color = c.orangeInk, fontSize = 20.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
-        }
     }
 }
