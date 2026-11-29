@@ -263,15 +263,15 @@ class LedgerTest {
     }
 
     // P4-22: daily interest
-    private val utc = TimeZone.UTC
-    private fun noon(m: Int, day: Int) = d(m, day).atStartOfDayIn(utc).toEpochMilliseconds() + 12 * 3_600_000
+    private val utcZone = TimeZone.UTC
+    private fun noon(m: Int, day: Int) = d(m, day).atStartOfDayIn(utcZone).toEpochMilliseconds() + 12 * 3_600_000
     private fun mari() = ledger.addAccount("MariBank", AccountType.Bank, AccountColors[2], 10_000_000) // ₱100,000
 
     @Test
     fun interestIsSavedForEachDaySinceItWasSet() {
         val mari = mari()
-        ledger.setInterest(mari, 3250, taxed = true, today = d(11, 1), zone = utc)
-        val saved = ledger.creditInterest(d(11, 4), utc) // Nov 1, 2 and 3
+        ledger.setInterest(mari, 3250, taxed = true, today = d(11, 1), zone = utcZone)
+        val saved = ledger.creditInterest(d(11, 4), utcZone) // Nov 1, 2 and 3
         assertEquals(3, saved.days)
         assertEquals(listOf(712L, 712L, 713L), saved.txnIds.map { ledger.get(it)!!.centavos })
         assertEquals(10_002_137L, ledger.balance(mari)) // each day earns on the last one too
@@ -279,32 +279,32 @@ class LedgerTest {
         assertEquals("INCOME", first.kind)
         assertEquals(DailyInterestNote, first.note)
         assertEquals(ledger.savingsInterestCategory(), first.category_id)
-        assertEquals(d(11, 2).atStartOfDayIn(utc).toEpochMilliseconds() - 1, first.occurred_at) // the end of Nov 1
+        assertEquals(d(11, 2).atStartOfDayIn(utcZone).toEpochMilliseconds() - 1, first.occurred_at) // the end of Nov 1
     }
 
     @Test
     fun interestIsSavedOncePerDay() {
         val mari = mari()
-        ledger.setInterest(mari, 3250, taxed = true, today = d(11, 1), zone = utc)
-        ledger.creditInterest(d(11, 3), utc)
-        assertTrue(ledger.creditInterest(d(11, 3), utc).txnIds.isEmpty())
-        assertEquals(1, ledger.creditInterest(d(11, 4), utc).days)
+        ledger.setInterest(mari, 3250, taxed = true, today = d(11, 1), zone = utcZone)
+        ledger.creditInterest(d(11, 3), utcZone)
+        assertTrue(ledger.creditInterest(d(11, 3), utcZone).txnIds.isEmpty())
+        assertEquals(1, ledger.creditInterest(d(11, 4), utcZone).days)
     }
 
     @Test
     fun interestIsOnTheDaysClosingBalance() {
         val mari = mari()
-        ledger.setInterest(mari, 3650, taxed = false, today = d(11, 1), zone = utc) // 3.65%: 1/10,000 a day
+        ledger.setInterest(mari, 3650, taxed = false, today = d(11, 1), zone = utcZone) // 3.65%: 1/10,000 a day
         ledger.logExpense(5_000_000, category("Meals"), mari, noon(11, 1)) // half of it spent on Nov 1
-        val saved = ledger.creditInterest(d(11, 2), utc)
+        val saved = ledger.creditInterest(d(11, 2), utcZone)
         assertEquals(500L, ledger.get(saved.txnIds.single())!!.centavos) // on ₱50,000
     }
 
     @Test
     fun noInterestWithoutABalance() {
         val empty = ledger.addAccount("Empty", AccountType.EWallet, AccountColors[2], 0)
-        ledger.setInterest(empty, 3250, taxed = true, today = d(11, 1), zone = utc)
-        val saved = ledger.creditInterest(d(11, 5), utc)
+        ledger.setInterest(empty, 3250, taxed = true, today = d(11, 1), zone = utcZone)
+        val saved = ledger.creditInterest(d(11, 5), utcZone)
         assertTrue(saved.txnIds.isEmpty())
         assertEquals(0, saved.days)
     }
@@ -312,42 +312,42 @@ class LedgerTest {
     @Test
     fun aNewRateCountsFromTodayAndEarlierDaysKeepTheOldOne() {
         val mari = mari()
-        ledger.setInterest(mari, 3650, taxed = false, today = d(11, 1), zone = utc)
-        ledger.setInterest(mari, 7300, taxed = false, today = d(11, 3), zone = utc) // Nov 1 and 2 saved at 3.65%
+        ledger.setInterest(mari, 3650, taxed = false, today = d(11, 1), zone = utcZone)
+        ledger.setInterest(mari, 7300, taxed = false, today = d(11, 3), zone = utcZone) // Nov 1 and 2 saved at 3.65%
         val old = db.txnQueries.backupAll().executeAsList().filter { it.note == DailyInterestNote }
         assertEquals(listOf(1_000L, 1_000L), old.map { it.centavos })
-        val saved = ledger.creditInterest(d(11, 4), utc) // Nov 3 at 7.3%
+        val saved = ledger.creditInterest(d(11, 4), utcZone) // Nov 3 at 7.3%
         assertEquals(2_000L, ledger.get(saved.txnIds.single())!!.centavos)
     }
 
     @Test
     fun turningInterestOffStopsIt() {
         val mari = mari()
-        ledger.setInterest(mari, 3250, taxed = true, today = d(11, 1), zone = utc)
-        ledger.setInterest(mari, null, taxed = true, today = d(11, 2), zone = utc) // Nov 1 is still saved
+        ledger.setInterest(mari, 3250, taxed = true, today = d(11, 1), zone = utcZone)
+        ledger.setInterest(mari, null, taxed = true, today = d(11, 2), zone = utcZone) // Nov 1 is still saved
         assertNull(ledger.interestOf(mari))
         assertEquals(10_000_712L, ledger.balance(mari))
-        assertTrue(ledger.creditInterest(d(11, 10), utc).txnIds.isEmpty())
+        assertTrue(ledger.creditInterest(d(11, 10), utcZone).txnIds.isEmpty())
     }
 
     @Test
     fun undoTakesTheInterestBackForGood() {
         val mari = mari()
-        ledger.setInterest(mari, 3250, taxed = true, today = d(11, 1), zone = utc)
-        ledger.undoInterest(ledger.creditInterest(d(11, 4), utc))
+        ledger.setInterest(mari, 3250, taxed = true, today = d(11, 1), zone = utcZone)
+        ledger.undoInterest(ledger.creditInterest(d(11, 4), utcZone))
         assertEquals(10_000_000L, ledger.balance(mari))
-        assertTrue(ledger.creditInterest(d(11, 4), utc).txnIds.isEmpty())
+        assertTrue(ledger.creditInterest(d(11, 4), utcZone).txnIds.isEmpty())
     }
 
     @Test
     fun cashAndCreditDontEarnInterest() {
-        assertFailsWith<IllegalArgumentException> { ledger.setInterest(cash(), 3250, true, d(11, 1), utc) }
+        assertFailsWith<IllegalArgumentException> { ledger.setInterest(cash(), 3250, true, d(11, 1), utcZone) }
     }
 
     @Test
     fun interestSurvivesBackupAndRestore() {
         val mari = mari()
-        ledger.setInterest(mari, 3250, taxed = false, today = d(11, 1), zone = utc)
+        ledger.setInterest(mari, 3250, taxed = false, today = d(11, 1), zone = utcZone)
         val file = ledger.backupFile(d(11, 1))
         ledger.restore(openBackup(encodeBackup(file)).let { (it as Opened.Ok).file })
         val back = ledger.interestOf(mari)!!
