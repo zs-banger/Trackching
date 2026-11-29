@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 
-private val StickerText: TextStyle
+internal val StickerText: TextStyle
     @Composable get() = TextStyle(
         fontSize = 20.sp,
         lineHeight = 22.sp,
