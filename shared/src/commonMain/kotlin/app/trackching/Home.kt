@@ -51,10 +51,13 @@ fun endsOn(event: EventRow, today: LocalDate, weekStart: DayOfWeek): LocalDate? 
 fun endsLabel(end: LocalDate?, today: LocalDate): String = when (end) {
     null -> "No end date"
     today -> "Ends today"
-    else -> {
-        val weekday = end.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
-        "Ends $weekday, ${end.month.number.toString().padStart(2, '0')}/${end.day.toString().padStart(2, '0')}"
-    }
+    else -> "Ends ${shortDate(end)}"
+}
+
+/** "Fri, 11/06" */
+fun shortDate(date: LocalDate): String {
+    val weekday = date.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() }
+    return "$weekday, ${date.month.number.toString().padStart(2, '0')}/${date.day.toString().padStart(2, '0')}"
 }
 
 /** "NOV" for the month stamp between the totals. */
