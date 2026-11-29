@@ -4,6 +4,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
@@ -36,7 +41,7 @@ sealed interface Page {
     /** One IOU and its payments (P3-7). `from` is where Back returns to, for its label. */
     data class IouDetail(val id: Long, val from: String) : Page
 
-    /** Settings, opened from the gear on Home. */
+    /** Settings, opened from the gear in the header. */
     data object Settings : Page
 }
 
@@ -59,3 +64,19 @@ fun BackLink(to: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
  */
 @Composable
 expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
+
+/** TRACKCHING, with TRACK in blue and CHING in orange. The left side of the header on every tab. */
+@Composable
+fun Wordmark(modifier: Modifier = Modifier) {
+    val c = TrackchingTheme.colors
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = c.blue)) { append("TRACK") }
+            withStyle(SpanStyle(color = c.orange)) { append("CHING") }
+        },
+        modifier = modifier.semantics { contentDescription = "Trackching" },
+        fontSize = 26.sp,
+        fontFamily = TrackchingTheme.fonts.condensed,
+        fontWeight = FontWeight.ExtraBold,
+    )
+}
