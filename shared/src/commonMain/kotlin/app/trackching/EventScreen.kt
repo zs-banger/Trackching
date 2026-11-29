@@ -24,6 +24,11 @@ import kotlinx.coroutines.flow.map
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,11 +108,19 @@ fun EventScreen(
                 Text("✎ EDIT", color = c.orangeInk, fontWeight = FontWeight.Bold)
             }
         }
+        // P4-13: the title banner, with when it ends and the date it's showing.
+        val shownPeriod = if (periods != null && index != null) periods.period(index) else null
+        val shown = when {
+            run != null -> Shown(run.first, run.last)
+            shownPeriod != null -> Shown(shownPeriod.first, event.end?.let { minOf(it, shownPeriod.last) } ?: shownPeriod.last)
+            else -> Shown(event.start, event.end)
+        }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Tag(event.name)
+            EventBanner(event.name, bannerTag(shown, today), stampDate(shown.first))
             Text(
                 when {
                     run != null -> "Occasional · ${periodLabel(EventPeriod(run.first, run.last))}"
+                    event.repeat != null && shownPeriod != null -> "${repeatLabel(event.repeat)} · ${periodName(shownPeriod, today)}"
                     else -> event.repeat?.let { "${repeatLabel(it)} · ${rangeLabel(event.start, event.end)}" } ?: rangeLabel(event.start, event.end)
                 },
                 color = c.ink2, fontSize = 15.sp, fontWeight = FontWeight.Bold,
@@ -216,5 +229,54 @@ fun EventScreen(
             }
         }
         Box(Modifier.padding(bottom = 80.dp)) // room for the + button
+    }
+}
+
+/** A blue banner: the event's name, an orange tag under it, and the date in a stamp on the right (P4-13). */
+@Composable
+private fun EventBanner(name: String, tag: String?, stamp: String) {
+    val c = TrackchingTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(end = 6.dp, bottom = 5.dp)
+            .offsetShadow(c.orange)
+            .background(c.blue)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                name.uppercase(),
+                Modifier.semantics { heading() },
+                color = c.onBlue,
+                fontSize = 28.sp,
+                lineHeight = 30.sp,
+                fontFamily = TrackchingTheme.fonts.condensed,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (tag != null) {
+                Text(
+                    tag.uppercase(),
+                    Modifier.background(c.orange).padding(horizontal = 8.dp, vertical = 2.dp),
+                    color = c.onOrange,
+                    fontSize = 13.sp,
+                    fontFamily = TrackchingTheme.fonts.condensed,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+            }
+        }
+        Text(
+            stamp,
+            Modifier.border(2.dp, c.onBlue).padding(horizontal = 8.dp, vertical = 4.dp),
+            color = c.onBlue,
+            fontSize = 18.sp,
+            fontFamily = TrackchingTheme.fonts.condensed,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+        )
     }
 }
