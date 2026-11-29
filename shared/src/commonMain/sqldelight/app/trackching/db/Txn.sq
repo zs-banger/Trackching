@@ -7,7 +7,8 @@ CREATE TABLE txn (
     category_id INTEGER REFERENCES category(id), -- NULL for transfers
     occurred_at INTEGER NOT NULL,
     event_id INTEGER REFERENCES event(id), -- NULL = not part of an event
-    repeat_id INTEGER REFERENCES repeat_rule(id) -- NULL = not from a repeat
+    repeat_id INTEGER REFERENCES repeat_rule(id), -- NULL = not from a repeat
+    note TEXT NOT NULL DEFAULT '' -- P4-6: up to 80 characters, '' = none. See 10.sqm
 );
 
 -- Makes "newest first" fast even with thousands of rows.
@@ -19,6 +20,10 @@ VALUES (?, ?, ?, ?, ?, ?);
 
 delete:
 DELETE FROM txn WHERE id = ?;
+
+-- P4-6: the note, set right after insert in the same database transaction.
+setNote:
+UPDATE txn SET note = ? WHERE id = ?;
 
 lastId:
 SELECT last_insert_rowid();
@@ -60,7 +65,7 @@ SELECT * FROM txn WHERE id = ?;
 
 update:
 UPDATE txn
-SET kind = ?, centavos = ?, account_id = ?, to_account_id = ?, category_id = ?, occurred_at = ?
+SET kind = ?, centavos = ?, account_id = ?, to_account_id = ?, category_id = ?, occurred_at = ?, note = ?
 WHERE id = ?;
 
 -- Puts a deleted row back with its original id ("Deleted · Undo").
@@ -127,8 +132,8 @@ backupAll:
 SELECT * FROM txn ORDER BY id;
 
 backupInsert:
-INSERT INTO txn(id, kind, centavos, account_id, to_account_id, category_id, occurred_at, event_id, repeat_id)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO txn(id, kind, centavos, account_id, to_account_id, category_id, occurred_at, event_id, repeat_id, note)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- One row per transaction for Export CSV, with names instead of ids.
 csvRows:
@@ -137,7 +142,8 @@ SELECT t.occurred_at, t.kind, t.centavos,
        COALESCE(p.name, c.name) AS category,
        CASE WHEN p.id IS NULL THEN NULL ELSE c.name END AS subcategory,
        e.name AS event,
-       pe.name AS person
+       pe.name AS person,
+       t.note
 FROM txn t
 JOIN account a ON a.id = t.account_id
 LEFT JOIN account b ON b.id = t.to_account_id

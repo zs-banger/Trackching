@@ -684,7 +684,7 @@ class LedgerTest {
     fun csvHasOneRowPerTransactionWithPlainAmounts() {
         ledger.logExpense(123_200, category("Meals"), cash(), 0)
         val lines = ledger.csv(TimeZone.UTC).trim().lines()
-        assertEquals("date,type,amount,account,to account,category,subcategory,event,person", lines[0])
+        assertEquals("date,type,amount,account,to account,category,subcategory,event,person,note", lines[0])
         assertEquals(2, lines.size)
         assertTrue(lines[1].startsWith("1970-01-01,Expense,1232.00,"))
     }
@@ -962,7 +962,7 @@ class LedgerTest {
         iou(IouKind.OWE)
         val line = ledger.csv(TimeZone.UTC).trim().lines()[1]
         assertTrue(line.startsWith("1970-01-01,IOU,500.00,"))
-        assertTrue(line.endsWith(",Juan"))
+        assertTrue(line.endsWith(",Juan,")) // then an empty note (P4-6)
     }
 
     // P3-4: repeating events
@@ -1952,5 +1952,78 @@ class LedgerTest {
         ledger.logTransfer(10_000, cash(), bpi, 2)
         assertNull(ledger.archiveRefusal(bpi))
         ledger.archive(bpi)
+    }
+
+    // P4-6: notes
+
+    private fun noteOf(id: Long) = db.txnQueries.byId(id).executeAsOne().note
+
+    @Test
+    fun aNoteIsSavedTrimmed() {
+        val id = ledger.logExpense(12_000, category("Meals"), cash(), 0, note = "  Lunch with Ana  ")
+        assertEquals("Lunch with Ana", noteOf(id))
+        assertEquals("", noteOf(ledger.logExpense(12_000, category("Meals"), cash(), 0)))
+    }
+
+    @Test
+    fun aNoteNeverGoesOver80Characters() {
+        val id = ledger.logExpense(12_000, category("Meals"), cash(), 0, note = "x".repeat(100))
+        assertEquals(80, noteOf(id).length)
+    }
+
+    @Test
+    fun editingChangesTheNote() {
+        val id = ledger.logExpense(12_000, category("Meals"), cash(), 0, note = "Lunch")
+        ledger.update(ledger.get(id)!!.copy(note = "Lunch with Ana "))
+        assertEquals("Lunch with Ana", noteOf(id))
+    }
+
+    @Test
+    fun aRepeatCopiesItsNoteToEachTransaction() {
+        val first = ledger.logRepeating(
+            "EXPENSE", 1_500_000, cash(), null, category("Meals"), 1_000, null,
+            RepeatRule(1, RepeatUnit.MONTH, d(1, 31)), note = "Rent for the condo",
+        )
+        assertEquals("Rent for the condo", noteOf(first))
+        val next = ledger.saveDue(ledger.dueRepeats(d(3, 31)).first(), 5_000)!!
+        assertEquals("Rent for the condo", noteOf(next))
+    }
+
+    @Test
+    fun thisAndTheNextOnesChangesTheRepeatsNote() {
+        val first = monthlyRent()
+        ledger.updateThisAndNext(ledger.get(first)!!.copy(note = "Condo"))
+        val next = ledger.saveDue(ledger.dueRepeats(d(3, 31)).first(), 5_000)!!
+        assertEquals("Condo", noteOf(next))
+    }
+
+    @Test
+    fun backupAndRestoreKeepNotes() {
+        ledger.logExpense(12_000, category("Meals"), cash(), 0, note = "Lunch with Ana")
+        monthlyRent()
+        ledger.updateThisAndNext(ledger.get(db.txnQueries.backupAll().executeAsList().last().id)!!.copy(note = "Condo"))
+        val before = ledger.backupFile(d(5, 4))
+        ledger.eraseAll()
+        ledger.restore((openBackup(encodeBackup(before)) as Opened.Ok).file)
+        assertEquals(listOf("Lunch with Ana", "Condo"), db.txnQueries.backupAll().executeAsList().map { it.note })
+        assertEquals(listOf("Condo"), db.repeatRuleQueries.allRules().executeAsList().map { it.note })
+    }
+
+    @Test
+    fun anOlderBackupRestoresWithEmptyNotes() {
+        ledger.logExpense(12_000, category("Meals"), cash(), 0, note = "Lunch with Ana")
+        // A format 10 file has no "note" at all.
+        val old = encodeBackup(ledger.backupFile(d(5, 4)))
+            .replace(Regex(""",\s*"note":\s*"[^"]*""""), "")
+            .replace(Regex(""""format":\s*\d+"""), "\"format\": 10")
+        ledger.eraseAll()
+        ledger.restore((openBackup(old) as Opened.Ok).file)
+        assertEquals(listOf(""), db.txnQueries.backupAll().executeAsList().map { it.note })
+    }
+
+    @Test
+    fun csvHasTheNote() {
+        ledger.logExpense(12_000, category("Meals"), cash(), 0, note = "Lunch, with Ana")
+        assertTrue(ledger.csv(TimeZone.UTC).trim().lines()[1].endsWith(",\"Lunch, with Ana\""))
     }
 }

@@ -14,6 +14,12 @@ import kotlin.time.Instant
 
 private const val OneDayMillis = 24L * 60 * 60 * 1000
 
+/** A transaction's note is at most this long (P4-6). */
+const val NoteMaxLength = 80
+
+/** The note as it's saved: spaces at the ends trimmed, and never over [NoteMaxLength]. */
+fun cleanNote(text: String): String = text.trim().take(NoteMaxLength)
+
 /** Which date a transaction gets when saved. `Original` only exists when editing. */
 enum class DateChoice { Original, Today, Yesterday, Picked }
 
@@ -39,6 +45,14 @@ class TxnForm(accountId: Long?, val editingId: Long? = null) {
 
     /** The event you tapped, when more than one is active. Null = the newest. */
     var chosenEventId by mutableStateOf<Long?>(null)
+
+    /** NOTE (OPTIONAL), P4-6. Typing stops at [NoteMaxLength]. */
+    var note by mutableStateOf("")
+        private set
+
+    fun typeNote(text: String) {
+        note = text.take(NoteMaxLength)
+    }
 
     /** The Repeat row. Only used for new transactions. */
     val repeat = RepeatForm()
@@ -106,6 +120,7 @@ class TxnForm(accountId: Long?, val editingId: Long? = null) {
             occurred_at = occurredAt(now),
             event_id = eventId,
             repeat_id = repeatId,
+            note = cleanNote(note),
         )
     }
 
@@ -120,6 +135,7 @@ class TxnForm(accountId: Long?, val editingId: Long? = null) {
             date = DateChoice.Original
             eventId = txn.event_id
             repeatId = txn.repeat_id
+            note = txn.note
         }
     }
 }
