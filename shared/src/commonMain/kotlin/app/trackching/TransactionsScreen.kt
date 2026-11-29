@@ -43,7 +43,8 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
                        onOpenReports: (() -> Unit)? = null,
                        event: Long? = null,
                        waiting: Int = 0,
-                       onCheckIn: () -> Unit = {},) {
+                       onCheckIn: () -> Unit = {},
+                       title: String? = null,) {
     val c = TrackchingTheme.colors
     val loaded by remember(ledger) { ledger.history() }.collectAsState(initial = null)
     val allRows = loaded ?: return // still loading: draw nothing for that split second
@@ -92,6 +93,7 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
             }
         }
         if (onBack != null) item { BackLink(backTo, onBack) }
+        if (title != null) item { StickerTitle(title) }
         item {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (fixed == null) {

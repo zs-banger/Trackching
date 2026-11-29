@@ -294,6 +294,7 @@ private fun MainShell(
                             onOpenReports = { open(Page.IncomeVsExpenses) },
                             waiting = dueCount,
                             onCheckIn = { checkingIn = true },
+                            title = "Transactions",
                         )
 
                         Tab.Events -> EventsScreen(ledger, onNewEvent = { addingEvent = true },

@@ -55,6 +55,7 @@ fun EventsScreen(ledger: Ledger, onNewEvent: () -> Unit, onOpenEvent: (Long) -> 
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 96.dp), // room for the + button
     ) {
+        item(key = "title") { StickerTitle("Events") }
         sections.forEach { (status, events) ->
             if (events.isNotEmpty()) {
                 item(key = status.name) {

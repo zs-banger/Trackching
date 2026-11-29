@@ -1,10 +1,12 @@
 package app.trackching
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,6 +28,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -92,6 +96,55 @@ fun Tag(text: String, modifier: Modifier = Modifier, second: String? = null) {
                 maxLines = 1,
             )
         }
+    }
+}
+
+/** The big title under the header on a tab: a blue sticker with an orange edge (P4-3). */
+@Composable
+fun StickerTitle(text: String, modifier: Modifier = Modifier) {
+    val c = TrackchingTheme.colors
+    Text(
+        text.uppercase(),
+        modifier = modifier
+            .padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
+            .semantics { heading() } // TalkBack can jump between headings
+            .padding(end = 8.dp, bottom = 6.dp) // room for the edge
+            .offsetShadow(c.orange, x = 8.dp, y = 6.dp)
+            .background(c.blue)
+            .padding(horizontal = 14.dp, vertical = 2.dp),
+        color = c.onBlue,
+        fontSize = 34.sp,
+        lineHeight = 38.sp,
+        fontFamily = TrackchingTheme.fonts.condensed,
+        fontWeight = FontWeight.ExtraBold,
+        maxLines = 1,
+    )
+}
+
+/**
+ * A section in a box (P4-3): the screen's darkest color with a blue border,
+ * and its Tag centered on the top edge. Light mode uses the light colors.
+ */
+@Composable
+fun BoxedSection(
+    tag: String,
+    modifier: Modifier = Modifier,
+    second: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val c = TrackchingTheme.colors
+    Box(modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp) // the top half of the tag sits above the box
+                .background(c.band)
+                .border(2.dp, c.blue)
+                .padding(start = 12.dp, end = 12.dp, top = 28.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content,
+        )
+        Tag(tag, Modifier.align(Alignment.TopCenter), second = second)
     }
 }
 
