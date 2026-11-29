@@ -59,6 +59,7 @@ fun CreditScreen(
     backTo: String,
     onBack: () -> Unit,
     onBillPaid: (String, BillPaid) -> Unit,
+    onSaved: (message: String, txnId: Long) -> Unit = { _, _ -> }, // audit #3, #4: a charge or a loan, with Undo
 ) {
     val c = TrackchingTheme.colors
     val loaded by remember(ledger, cardId) { ledger.creditAccount(cardId) }.collectAsState(initial = null)
@@ -96,13 +97,13 @@ fun CreditScreen(
 
         Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val canPay = card.owedNow > 0
-            ActionBlock("PAY BILL", enabled = canPay, Modifier.weight(1f)) { paying = plans.firstOrNull()?.planId?.takeIf { other == 0L } ?: NoPlan }
-            ActionBlock("BORROW", enabled = true, Modifier.weight(1f)) { borrowing = true }
-            ActionBlock(if (charging) "CLOSE" else "ADD CHARGE", enabled = true, Modifier.weight(1f)) { charging = !charging }
+            StickerAction("PAY BILL", primary = true, modifier = Modifier.weight(1f), enabled = canPay, size = StickerSize.Medium) { paying = plans.firstOrNull()?.planId?.takeIf { other == 0L } ?: NoPlan }
+            StickerAction("BORROW", primary = true, modifier = Modifier.weight(1f), enabled = true, size = StickerSize.Medium) { borrowing = true }
+            StickerAction(if (charging) "CLOSE" else "ADD CHARGE", primary = true, modifier = Modifier.weight(1f), enabled = true, size = StickerSize.Medium) { charging = !charging }
         }
 
         if (charging) {
-            InlineCharge(ledger, card, onSaved = { charging = false })
+            InlineCharge(ledger, card, onSaved = { id -> charging = false; onSaved(ChargeSaved, id) })
         }
 
         BoxedSection("Left to pay", Modifier.padding(top = 8.dp)) {
@@ -177,7 +178,7 @@ fun CreditScreen(
             startPlanId = start.takeIf { it != NoPlan },
         )
     }
-    if (borrowing) BorrowSheet(ledger, card, onDismiss = { borrowing = false })
+    if (borrowing) BorrowSheet(ledger, card, onDismiss = { borrowing = false }, onBorrowed = { id -> onSaved(borrowedFrom(card.name), id) })
     if (editing) EditCreditSheet(ledger, card, onDismiss = { editing = false })
 }
 
@@ -213,28 +214,11 @@ private fun CreditBanner(name: String) {
     }
 }
 
-@Composable
-private fun ActionBlock(label: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val c = TrackchingTheme.colors
-    OffsetBlock(
-        modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        color = if (enabled) c.orange else c.line,
-        edge = if (enabled) c.blue else c.line,
-    ) {
-        Text(
-            label,
-            Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 4.dp),
-            color = if (enabled) c.onOrange else c.ink2,
-            fontSize = 15.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
-            maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-    }
-}
 
 /** ADD CHARGE, opened on the page: Interest, Late fee or Annual fee, the amount, and SAVE CHARGE. */
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun InlineCharge(ledger: Ledger, card: CreditAccounts, onSaved: () -> Unit) {
+private fun InlineCharge(ledger: Ledger, card: CreditAccounts, onSaved: (txnId: Long) -> Unit) {
     val c = TrackchingTheme.colors
     var charge by remember { mutableStateOf(ChargeKind.Interest) }
     var typed by remember { mutableStateOf("") }
@@ -260,22 +244,10 @@ private fun InlineCharge(ledger: Ledger, card: CreditAccounts, onSaved: () -> Un
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth(),
         )
-        OffsetBlock(
-            Modifier.fillMaxWidth().clickable(enabled = canSave, role = Role.Button) {
-                if (saved || centavos <= 0) return@clickable
-                saved = true
-                ledger.addCharge(card.id, charge, centavos, Clock.System.now().toEpochMilliseconds())
-                onSaved()
-            },
-            color = if (canSave) c.orange else c.line,
-            edge = if (canSave) c.blue else c.line,
-        ) {
-            Text(
-                "SAVE CHARGE",
-                Modifier.padding(12.dp),
-                color = if (canSave) c.onOrange else c.ink2,
-                fontSize = 20.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
-            )
+        SaveBlock("SAVE CHARGE", enabled = canSave) {
+            if (saved || centavos <= 0) return@SaveBlock
+            saved = true
+            onSaved(ledger.addCharge(card.id, charge, centavos, Clock.System.now().toEpochMilliseconds()))
         }
     }
 }
@@ -344,24 +316,13 @@ private fun EditCreditSheet(ledger: Ledger, card: CreditAccounts, onDismiss: () 
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(problem ?: "", color = c.expense, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            OffsetBlock(
-                Modifier.fillMaxWidth().clickable(enabled = canSave, role = Role.Button) {
-                    try {
-                        ledger.updateCreditAccount(card.id, name, color, day, min)
-                        close()
-                    } catch (e: IllegalArgumentException) {
-                        refused = e.message ?: "Couldn't save it"
-                    }
-                },
-                color = if (canSave) c.orange else c.line,
-                edge = if (canSave) c.blue else c.line,
-            ) {
-                Text(
-                    "SAVE",
-                    Modifier.padding(12.dp),
-                    color = if (canSave) c.onOrange else c.ink2,
-                    fontSize = 20.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
-                )
+            SaveBlock("SAVE", enabled = canSave) {
+                try {
+                    ledger.updateCreditAccount(card.id, name, color, day, min)
+                    close()
+                } catch (e: IllegalArgumentException) {
+                    refused = e.message ?: "Couldn't save it"
+                }
             }
         }
     }

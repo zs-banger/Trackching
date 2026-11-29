@@ -35,7 +35,7 @@ import kotlinx.datetime.todayIn
  */
 @OptIn(ExperimentalTime::class)
 @Composable
-fun BorrowSheet(ledger: Ledger, card: CreditAccounts, onDismiss: () -> Unit) {
+fun BorrowSheet(ledger: Ledger, card: CreditAccounts, onDismiss: () -> Unit, onBorrowed: (txnId: Long) -> Unit = {}) {
     val c = TrackchingTheme.colors
     val form = remember { BorrowForm().apply { into = ledger.cardPayFrom() } }
     val intoAccounts = remember { ledger.accounts().filterNot { ledger.isCredit(it.id) } }
@@ -96,8 +96,9 @@ fun BorrowSheet(ledger: Ledger, card: CreditAccounts, onDismiss: () -> Unit) {
                     val into = form.into ?: return@clickable
                     if (saved) return@clickable
                     saved = true
-                    ledger.borrow(card.id, form.borrowed, into, plan, Clock.System.now().toEpochMilliseconds())
+                    val id = ledger.borrow(card.id, form.borrowed, into, plan, Clock.System.now().toEpochMilliseconds())
                     close()
+                    onBorrowed(id)
                 },
                 color = if (canSave) c.orange else c.line,
                 edge = if (canSave) c.blue else c.line,

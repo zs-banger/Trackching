@@ -460,8 +460,15 @@ class Ledger(private val db: TrackchingDatabase) {
         db.accountQueries.setArchived(1, accountId)
     }
 
-    fun restoreAccount(accountId: Long) {
+    /**
+     * Brings an archived account back. Phase 4 audit #2: its daily interest starts again from [today],
+     * so the days it was archived aren't paid all at once.
+     */
+    fun restoreAccount(accountId: Long, today: LocalDate? = null) = db.transaction {
         db.accountQueries.setArchived(0, accountId)
+        if (today != null && interestOf(accountId) != null) {
+            db.interestQueries.setCreditedThrough(today.minus(1, DateTimeUnit.DAY).toString(), accountId)
+        }
     }
 
     /** Main categories of one kind, for the "Under" picker. */
@@ -1248,11 +1255,30 @@ class Ledger(private val db: TrackchingDatabase) {
     /** Fees & Charges › Interest, Late fee or Annual fee (P3-14). Made if it's not there. */
     fun chargeCategory(charge: ChargeKind): Long = subcategory("EXPENSE", "Fees & Charges", charge.label, 0xFF8A6D5C)
 
+    /**
+     * A category the app makes for itself, like Fees & Charges › Transfer fee.
+     * Phase 4 audit #1: its id is kept in settings once it's made, so renaming it doesn't make a second one.
+     * Found by name only the first time, or after it was deleted.
+     */
     private fun subcategory(kind: String, mainName: String, subName: String, color: Long): Long {
-        val main = db.categoryQueries.findCategory(kind, null, mainName).executeAsOneOrNull()
+        val subKey = "category.$kind.$mainName.$subName"
+        keptCategory(subKey, kind, main = false)?.let { return it }
+        val mainKey = "category.$kind.$mainName"
+        val main = keptCategory(mainKey, kind, main = true)
+            ?: db.categoryQueries.findCategory(kind, null, mainName).executeAsOneOrNull()
             ?: addCategory(mainName, kind, null, color, CategoryIcons.first())
-        return db.categoryQueries.findCategory(kind, main, subName).executeAsOneOrNull()
+        db.settingQueries.put(mainKey, main.toString())
+        val sub = db.categoryQueries.findCategory(kind, main, subName).executeAsOneOrNull()
             ?: addCategory(subName, kind, main, color, CategoryIcons.first())
+        db.settingQueries.put(subKey, sub.toString())
+        return sub
+    }
+
+    /** The kept id under [key], if that category is still there and still the right kind. */
+    private fun keptCategory(key: String, kind: String, main: Boolean): Long? {
+        val id = db.settingQueries.get(key).executeAsOneOrNull()?.toLongOrNull() ?: return null
+        val row = db.categoryQueries.categoryById(id).executeAsOneOrNull() ?: return null
+        return id.takeIf { row.kind == kind && (row.parent_id == null) == main }
     }
 
     /**
@@ -1459,6 +1485,8 @@ class Ledger(private val db: TrackchingDatabase) {
             db.iouQueries.iouList().executeAsList().map { it.toRow(today) }.forEach { row ->
                 val due = row.due ?: return@forEach
                 if (row.settled) return@forEach
+                // Phase 4 audit #6: an IOU in parts is reminded by its parts, so its last day isn't said twice.
+                if (db.iouQueries.installmentsOf(row.id).executeAsList().isNotEmpty()) return@forEach
                 things += DueThing(
                     "iou-${row.id}-$due", due, "IOU due today",
                     iouReminderText(row.kind, row.person, row.left, row.whatFor, show), ReminderTarget.Ious, "IOU overdue",
