@@ -1,6 +1,10 @@
 package app.trackching
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.selection.selectableGroup
@@ -68,7 +72,7 @@ fun IousScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 IouKind.entries.forEach { k ->
-                    TabCard(k, totals[k] ?: 0L, selected = k == kind, onClick = { kind = k; showSettled = false }, Modifier.weight(1f))
+                    TabCard(k.tabLabel(), totals[k] ?: 0L, selected = k == kind, onClick = { kind = k; showSettled = false }, Modifier.weight(1f))
                 }
             }
             Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.CenterEnd) {
@@ -138,7 +142,7 @@ private fun newLabel(kind: IouKind) = when (kind) {
 
 /** P4-15: one of the three tab cards: I OWE, OWED TO ME, HOLDING and its total. */
 @Composable
-private fun TabCard(kind: IouKind, total: Long, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun TabCard(label: String, total: Long, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val c = TrackchingTheme.colors
     OffsetBlock(
         modifier.selectable(selected = selected, onClick = onClick, role = Role.Tab),
@@ -147,7 +151,7 @@ private fun TabCard(kind: IouKind, total: Long, selected: Boolean, onClick: () -
     ) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
             Text(
-                kind.tabLabel().uppercase(),
+                label.uppercase(),
                 color = if (selected) c.onOrange else c.ink2,
                 fontSize = 13.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -261,7 +265,7 @@ private fun OverdueLabel() {
     )
 }
 
-/** One person's IOUs of one kind, opened from the IOUs tab. */
+/** P4-17: one person's page. A banner, a tab per kind they have, what's left, and each IOU. */
 @Composable
 fun PersonIousScreen(
     ledger: Ledger,
@@ -275,18 +279,103 @@ fun PersonIousScreen(
     val c = TrackchingTheme.colors
     val loaded by remember(ledger, today) { ledger.ious(today) }.collectAsState(initial = null)
     val rows = loaded ?: return
-    val mine = remember(rows) {
-        rows.filter { it.personId == personId && it.kind == kind }.sortedWith(compareBy<IouRow> { it.settled }.thenByDescending { it.id })
+    val kinds = remember(rows) { personKinds(rows, personId) }
+    var picked by rememberSaveable { mutableStateOf(kind) }
+    val shownKind = picked.takeIf { it in kinds } ?: kinds.keys.firstOrNull() ?: kind
+    val left = remember(rows, shownKind) { personLeft(rows, personId, shownKind) }
+    val mine = remember(rows, shownKind) {
+        rows.filter { it.personId == personId && it.kind == shownKind }
+            .sortedWith(compareBy<IouRow> { it.settled }.thenByDescending { it.overdue }.thenBy { it.due }.thenByDescending { it.id })
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         item(key = "head") {
-            Column(Modifier.padding(horizontal = 8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 BackLink("IOUs", onBack)
-                Text(name, Modifier.padding(horizontal = 8.dp), color = c.ink, fontSize = 26.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
-                Text(kind.tabLabel(), Modifier.padding(start = 8.dp, bottom = 12.dp), color = c.ink2, fontWeight = FontWeight.Bold)
+                PersonBanner(name, shownKind.tabLabel())
+                if (kinds.size > 1) {
+                    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        kinds.forEach { (k, total) ->
+                            TabCard(k.personTab(), total, selected = k == shownKind, onClick = { picked = k }, Modifier.weight(1f))
+                        }
+                    }
+                }
             }
         }
-        items(mine, key = { it.id }) { IouLine(it, showPerson = false, onClick = { onOpenIou(it.id) }) }
+        item(key = "left") {
+            BoxedSection(leftBoxTitle(shownKind), Modifier.padding(top = 8.dp)) {
+                Text(
+                    shown(formatAmount(left.left, AmountKind.Transfer)),
+                    color = c.ink, fontSize = 32.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
+                )
+                Box(Modifier.fillMaxWidth().height(8.dp).background(c.track)) {
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(left.paidShare).background(c.orange))
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Paid ${shown(formatAmount(left.paid, AmountKind.Transfer))}", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Total ${shown(formatAmount(left.total, AmountKind.Transfer))}", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        item(key = "what") {
+            BoxedSection(whatBoxTitle(shownKind), Modifier.padding(top = 8.dp)) {
+                mine.forEach { row ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable(onClickLabel = "Open") { onOpenIou(row.id) }.padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                row.whatFor.ifBlank { "IOU" },
+                                color = if (row.settled) c.ink2 else c.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                iouDueLine(row, today),
+                                color = if (row.overdue) c.expense else c.ink2,
+                                fontSize = 13.sp,
+                                fontWeight = if (row.overdue) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        }
+                        Text(
+                            shown(formatAmount(if (row.settled) row.paid else row.left, AmountKind.Transfer)),
+                            color = if (row.settled) c.ink2 else c.ink,
+                            fontSize = 18.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text("›", color = c.ink2, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The blue banner: the person's name and an orange tag for the kind ("I owe"). */
+@Composable
+private fun PersonBanner(name: String, tag: String) {
+    val c = TrackchingTheme.colors
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(end = 6.dp, bottom = 5.dp)
+            .offsetShadow(c.orange)
+            .background(c.blue)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            name.uppercase(),
+            Modifier.semantics { heading() },
+            color = c.onBlue, fontSize = 28.sp, lineHeight = 30.sp,
+            fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            tag.uppercase(),
+            Modifier.background(c.orange).padding(horizontal = 8.dp, vertical = 2.dp),
+            color = c.onOrange, fontSize = 13.sp,
+            fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
+        )
     }
 }
 

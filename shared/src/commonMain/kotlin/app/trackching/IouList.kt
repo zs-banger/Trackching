@@ -14,6 +14,7 @@ data class IouRow(
     val left: Long,
     val due: LocalDate?,
     val overdue: Boolean,
+    val paid: Long = 0, // P4-17: paid so far, for the person page's Paid and Total
 ) {
     val settled: Boolean get() = left <= 0
 }
@@ -25,7 +26,7 @@ fun IouList.toRow(today: LocalDate): IouRow {
     val due = due_on?.let(LocalDate::parse)
     val terms = IouTerms(centavos, interestFrom(interest_kind, interest_value), LocalDate.parse(opened_on), due)
     val left = leftOf(terms, listOf(Paid(paid, 0))) // only the total paid matters here
-    return IouRow(id, IouKind.valueOf(kind), person_id, person, what_for, left, due, isOverdue(due, left, today))
+    return IouRow(id, IouKind.valueOf(kind), person_id, person, what_for, left, due, isOverdue(due, left, today), paid = paid)
 }
 
 /**
@@ -91,4 +92,51 @@ fun peopleBoxTitle(kind: IouKind): String = when (kind) {
     IouKind.OWE -> "People I owe"
     IouKind.OWED -> "People who owe me"
     IouKind.HOLDING -> "Holding for"
+}
+
+/** P4-17: the person page's tab names. */
+fun IouKind.personTab(): String = when (this) {
+    IouKind.OWE -> "I owe them"
+    IouKind.OWED -> "They owe me"
+    IouKind.HOLDING -> "Holding"
+}
+
+/** P4-17: the box with what's left, and the box with each IOU. */
+fun leftBoxTitle(kind: IouKind): String = when (kind) {
+    IouKind.OWE -> "Left to pay"
+    IouKind.OWED -> "Left to get"
+    IouKind.HOLDING -> "Left to hand back"
+}
+
+fun whatBoxTitle(kind: IouKind): String = when (kind) {
+    IouKind.OWE -> "What I owe"
+    IouKind.OWED -> "What they owe"
+    IouKind.HOLDING -> "What I'm holding"
+}
+
+/** P4-17: the kinds one person has, in tab order, each with what's left. */
+fun personKinds(rows: List<IouRow>, personId: Long): Map<IouKind, Long> {
+    val mine = rows.filter { it.personId == personId }
+    return IouKind.entries.filter { k -> mine.any { it.kind == k } }
+        .associateWith { k -> mine.filter { it.kind == k }.sumOf { maxOf(it.left, 0L) } }
+}
+
+/** P4-17: Left, Paid and Total for one person and kind, settled IOUs included in Paid. */
+fun personLeft(rows: List<IouRow>, personId: Long, kind: IouKind): LeftToPay {
+    val mine = rows.filter { it.personId == personId && it.kind == kind }
+    return LeftToPay(left = mine.sumOf { maxOf(it.left, 0L) }, paid = mine.sumOf { maxOf(it.paid, 0L) })
+}
+
+/** P4-17: "▲ Overdue 3 days · was due Oct 31", "Due Nov 15 · in 12 days", "No due date" or "Settled". */
+fun iouDueLine(row: IouRow, today: LocalDate): String {
+    val due = row.due
+    return when {
+        row.settled -> "Settled"
+        due == null -> "No due date"
+        row.overdue -> {
+            val late = due.daysUntil(today)
+            "▲ Overdue ${if (late == 1) "1 day" else "$late days"} · was due ${monthDay(due)}"
+        }
+        else -> "Due ${monthDay(due)} · ${dueIn(today.daysUntil(due))}"
+    }
 }
