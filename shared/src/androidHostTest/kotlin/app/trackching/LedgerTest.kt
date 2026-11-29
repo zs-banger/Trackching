@@ -962,7 +962,7 @@ class LedgerTest {
         iou(IouKind.OWE)
         val line = ledger.csv(TimeZone.UTC).trim().lines()[1]
         assertTrue(line.startsWith("1970-01-01,IOU,500.00,"))
-        assertTrue(line.endsWith(",Juan"))
+        assertTrue(line.endsWith(",Juan,")) // then an empty note (P4-6)
     }
 
     // P3-4: repeating events
@@ -2014,7 +2014,7 @@ class LedgerTest {
         ledger.logExpense(12_000, category("Meals"), cash(), 0, note = "Lunch with Ana")
         // A format 10 file has no "note" at all.
         val old = encodeBackup(ledger.backupFile(d(5, 4)))
-            .replace(Regex(""",\s*"note":\s*"[^"]*"""), "")
+            .replace(Regex(""",\s*"note":\s*"[^"]*""""), "")
             .replace(Regex(""""format":\s*\d+"""), "\"format\": 10")
         ledger.eraseAll()
         ledger.restore((openBackup(old) as Opened.Ok).file)
