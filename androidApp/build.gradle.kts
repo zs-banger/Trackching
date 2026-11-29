@@ -37,8 +37,10 @@ android {
         applicationId = "app.trackching"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
+        // P5-5: the one place the version lives. Each release: versionCode + 1 (Android only installs a higher
+        // number over a lower one), versionName as MAJOR.MINOR.PATCH, a CHANGELOG entry, and a matching vX.Y.Z tag.
         versionCode = 1
-        versionName = "1.0"
+        versionName = "1.0.0"
     }
     packaging {
         resources {

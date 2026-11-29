@@ -4,6 +4,17 @@ A personal finance tracker. It prioritizes tracking cash flow and gives reports 
 credit and IOUs by the day and by event. This will be available as a mobile application for Android.
 A web app version is planned to be developed in the future for iPhones.
 
+## Install
+
+1. On your Android phone, open the [latest release](https://github.com/zs-banger/Trackching/releases/latest).
+2. Under **Assets**, tap `trackching-<version>.apk` to download it, then open it.
+3. Android asks once to allow installs from your browser or Files app. Allow it, then tap **Install**.
+
+**Updates:** download and open the new release's APK the same way. It installs over the old one and keeps your data.
+To be told about new versions, add `https://github.com/zs-banger/Trackching` to [Obtainium](https://github.com/ImranR98/Obtainium).
+
+What's in each version: [CHANGELOG.md](CHANGELOG.md).
+
 ## About this project
 Trackching is among a line of side projects of mine which I built with the purpose of project-based learning.
 
@@ -19,7 +30,7 @@ Simulate a small team project, with planned stories, PR reviews and CI, where I 
 | --- | --- |
 | `shared/` | Everything both apps share: screens (Compose Multiplatform), data and money logic. |
 | `androidApp/` | The small Android shell: starts the app and shows the shared `AppShell()` screen. |
-| `.github/workflows/` | CI: builds the app and runs all tests on every push and pull request. |
+| `.github/workflows/` | CI builds the app and runs all tests on every push and pull request. Release publishes a tagged version. |
 
 Built with Kotlin Multiplatform, Compose Multiplatform and (soon) SQLDelight.
 
@@ -48,12 +59,27 @@ Lose the key and the only way forward is uninstalling, which deletes your data. 
   keyAlias=trackching
   keyPassword=...
   ```
-- On GitHub, the same four live in **Settings → Secrets and variables → Actions**: `TRACKCHING_KEYSTORE_BASE64`
-  (the `.jks` file as base64), `TRACKCHING_KEYSTORE_PASSWORD`, `TRACKCHING_KEY_ALIAS` and `TRACKCHING_KEY_PASSWORD`.
+- On GitHub, three secrets live in **Settings → Secrets and variables → Actions**: `TRACKCHING_KEYSTORE_BASE64`
+  (the `.jks` file as base64), `TRACKCHING_KEYSTORE_PASSWORD` and `TRACKCHING_KEY_PASSWORD`. The alias, `trackching`,
+  isn't secret, so the workflows set it themselves.
 
 Without a key (like a pull request from a fork), the release APK is signed with the debug key and the build says so.
 
 **Moving from the debug key (once):** back up in Trackching, uninstall it, install the new release APK and restore the backup.
+
+### Making a release
+
+1. In `androidApp/build.gradle.kts`, add 1 to `versionCode` and set `versionName` (like `1.0.1`).
+2. Add the version's entry at the top of `CHANGELOG.md`, under a `## [1.0.1] - YYYY-MM-DD` heading.
+3. Merge that PR, then tag `main` and push the tag:
+
+   ```sh
+   git checkout main && git pull
+   git tag v1.0.1
+   git push origin v1.0.1
+   ```
+4. The **Release** workflow builds the signed APK and publishes it as a GitHub Release, with the changelog entry as its notes.
+   It stops if the tag doesn't match `versionName` or the changelog has no entry for it.
 
 ### Changing a table
 
