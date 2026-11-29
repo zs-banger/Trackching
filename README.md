@@ -30,7 +30,7 @@ Built with Kotlin Multiplatform, Compose Multiplatform and (soon) SQLDelight.
 | **Trackching** | `app.trackching` | Your real money. Updates keep your data. | `./gradlew :androidApp:installRelease` on your own computer |
 | **Trackching Dev** | `app.trackching.dev` | Testing. Uninstall it whenever you like. | ▶ Run in Android Studio, or the `trackching-dev-apk` from CI |
 
-Use only the **Trackching** you build yourself for real data. Until real release signing (P4-4), it's
+Use only the **Trackching** you build yourself for real data. Until real release signing (P5-4), it's
 signed with your computer's debug key, and CI makes a new debug key on every run, so CI's
 `trackching-release-apk` can't update the app on your phone.
 
