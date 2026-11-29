@@ -105,4 +105,46 @@ class IouListTest {
         assertEquals(4_000, totals[IouKind.OWED])
         assertEquals(500, totals[IouKind.HOLDING])
     }
+
+    // P4-17: the person page
+
+    @Test
+    fun aPersonsTabsAreOnlyTheKindsTheyHave() {
+        val rows = listOf(row(1, left = 10_000), row(2, IouKind.HOLDING, left = 0), row(3, IouKind.OWED, personId = 2, left = 5_000))
+        assertEquals(mapOf(IouKind.OWE to 10_000L, IouKind.HOLDING to 0L), personKinds(rows, 1))
+    }
+
+    @Test
+    fun paidCountsSettledIousToo() {
+        val rows = listOf(
+            row(1, left = 6_000).copy(paid = 4_000),
+            row(2, left = 0).copy(paid = 2_500),
+            row(3, IouKind.OWED, left = 9_000),
+        )
+        val l = personLeft(rows, 1, IouKind.OWE)
+        assertEquals(6_000, l.left)
+        assertEquals(6_500, l.paid)
+        assertEquals(12_500, l.total)
+    }
+
+    @Test
+    fun overdueSaysHowManyDaysLate() {
+        assertEquals("▲ Overdue 3 days · was due Mar 7", iouDueLine(row(1, due = d(3, 7)), today))
+        assertEquals("▲ Overdue 1 day · was due Mar 9", iouDueLine(row(1, due = d(3, 9)), today))
+    }
+
+    @Test
+    fun theOtherDueLines() {
+        assertEquals("Due Mar 15 · in 5 days", iouDueLine(row(1, due = d(3, 15)), today))
+        assertEquals("Due Mar 10 · today", iouDueLine(row(1, due = d(3, 10)), today))
+        assertEquals("No due date", iouDueLine(row(1), today))
+        assertEquals("Settled", iouDueLine(row(1, left = 0, due = d(3, 1)), today))
+    }
+
+    @Test
+    fun boxTitlesFollowTheKind() {
+        assertEquals("Left to get", leftBoxTitle(IouKind.OWED))
+        assertEquals("What I'm holding", whatBoxTitle(IouKind.HOLDING))
+        assertEquals("I owe them", IouKind.OWE.personTab())
+    }
 }
