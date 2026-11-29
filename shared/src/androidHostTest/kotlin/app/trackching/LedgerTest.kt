@@ -2026,4 +2026,16 @@ class LedgerTest {
         ledger.logExpense(12_000, category("Meals"), cash(), 0, note = "Lunch, with Ana")
         assertTrue(ledger.csv(TimeZone.UTC).trim().lines()[1].endsWith(",\"Lunch, with Ana\""))
     }
+
+    @Test
+    fun historyHasWhatTheRowsShow() { // P4-7
+        val trip = ledger.addEvent("Workday", d(5, 1), null)
+        ledger.logExpense(12_000, category("Meals"), cash(), 0, eventId = trip, note = "Lunch with Ana")
+        val row = db.txnQueries.history().executeAsList().single()
+        val meals = db.categoryQueries.backupAll().executeAsList().first { it.name == "Meals" }
+        val main = meals.parent_id?.let { id -> db.categoryQueries.backupAll().executeAsList().first { it.id == id }.name }
+        assertEquals(main, row.main_name)
+        assertEquals("Workday", row.event_name)
+        assertEquals("Lunch with Ana", row.note)
+    }
 }
