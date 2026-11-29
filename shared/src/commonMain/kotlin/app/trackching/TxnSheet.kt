@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -183,6 +184,17 @@ fun TxnSheet(
                     )
                 }
             }
+            Field("Note (optional)") {
+                OutlinedTextField(
+                    value = form.note,
+                    onValueChange = form::typeNote,
+                    placeholder = { Text("e.g. Lunch with Ana") },
+                    supportingText = { Text("${form.note.length} / $NoteMaxLength") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Field("Date") {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val originalLabel = form.originalAt?.let { dayLabelOf(it) }
@@ -249,20 +261,21 @@ fun TxnSheet(
                 val to = form.toAccountId
                 val repeatRule = form.repeat.rule(startDay)
                 val event = form.eventFor(activeIds)
+                val note = cleanNote(form.note)
                 val id = when {
                     account == null -> null
                     inParts && newPlan != null && category != null ->
-                        ledger.buyInInstallments(form.centavos, category, account, at, event, newPlan)
+                        ledger.buyInInstallments(form.centavos, category, account, at, event, newPlan, note)
                     repeatRule != null && form.kind == AmountKind.Transfer && to != null ->
-                        ledger.logRepeating("TRANSFER", form.centavos, account, to, null, at, null, repeatRule)
+                        ledger.logRepeating("TRANSFER", form.centavos, account, to, null, at, null, repeatRule, note)
                     repeatRule != null && form.kind != AmountKind.Transfer && category != null ->
-                        ledger.logRepeating(form.kind.name.uppercase(), form.centavos, account, null, category, at, event, repeatRule)
+                        ledger.logRepeating(form.kind.name.uppercase(), form.centavos, account, null, category, at, event, repeatRule, note)
                     form.kind == AmountKind.Transfer && to != null ->
-                        ledger.logTransfer(form.centavos, account, to, at)
+                        ledger.logTransfer(form.centavos, account, to, at, note)
                     form.kind == AmountKind.Income && category != null ->
-                        ledger.logIncome(form.centavos, category, account, at, event)
+                        ledger.logIncome(form.centavos, category, account, at, event, note)
                     form.kind == AmountKind.Expense && category != null ->
-                        ledger.logExpense(form.centavos, category, account, at, event)
+                        ledger.logExpense(form.centavos, category, account, at, event, note)
                     else -> null
                 }
                 if (id != null) {

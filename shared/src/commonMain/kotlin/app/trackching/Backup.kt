@@ -9,8 +9,8 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Bump this when the file layout changes. Older apps then refuse newer files. 2: repeat rules (P3-1). 4: IOUs (P3-5). 5: repeating events (P3-4). 6: occasional events (P3-19). 7: IOUs that paid for something (P3-8). 8: installments (P3-17). 9: credit accounts' due day and minimum (P3-12). 10: card plans (P3-15). */
-const val BackupFormat = 10
+/** Bump this when the file layout changes. Older apps then refuse newer files. 2: repeat rules (P3-1). 4: IOUs (P3-5). 5: repeating events (P3-4). 6: occasional events (P3-19). 7: IOUs that paid for something (P3-8). 8: installments (P3-17). 9: credit accounts' due day and minimum (P3-12). 10: card plans (P3-15). 11: notes on transactions and repeats (P4-6). */
+const val BackupFormat = 11
 
 @Serializable
 data class BackupFile(
@@ -59,6 +59,7 @@ data class TxnBackup(
     val id: Long, val kind: String, val centavos: Long, val accountId: Long,
     val toAccountId: Long?, val categoryId: Long?, val occurredAt: Long, val eventId: Long?,
     val repeatId: Long? = null,
+    val note: String = "", // P4-6. Older backups have none
 )
 
 @Serializable
@@ -66,6 +67,7 @@ data class RepeatBackup(
     val id: Long, val every: Long, val unit: String, val startDate: String, val times: Long?,
     val untilDate: String?, val done: Long, val kind: String, val centavos: Long,
     val accountId: Long, val toAccountId: Long?, val categoryId: Long?,
+    val note: String = "", // P4-6
 )
 
 @Serializable
