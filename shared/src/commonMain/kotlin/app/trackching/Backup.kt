@@ -135,16 +135,16 @@ fun backupFileName(today: LocalDate): String = "trackching-backup-$today.json"
 
 data class LastBackup(val text: String, val overdue: Boolean)
 
-/** "Never…", or "2026-11-09 · yesterday". After 30 days it's overdue. */
+/** "Last backup Oct 3 · 31 days ago. Time for a new one" (P4-19), or "No backup yet…". After 30 days it's overdue. */
 fun lastBackupOf(last: LocalDate?, today: LocalDate): LastBackup {
-    if (last == null) return LastBackup("Never. Back up once you've added a few things", false)
+    if (last == null) return LastBackup("No backup yet. Back up once you've added a few things", false)
     val days = last.daysUntil(today)
     val ago = when (days) {
         0 -> "today"
         1 -> "yesterday"
         else -> "$days days ago"
     }
-    val text = "$last · $ago"
+    val text = "Last backup ${monthDay(last)} · $ago"
     return if (days >= 30) LastBackup("$text. Time for a new one", true) else LastBackup(text, false)
 }
 
