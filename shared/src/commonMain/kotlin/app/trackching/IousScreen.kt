@@ -54,6 +54,7 @@ fun IousScreen(
     val plans by remember(ledger) { ledger.cardPlanLines() }.collectAsState(initial = emptyList())
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+        item(key = "title") { StickerTitle("IOUs") }
         item(key = "tabs") {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SegmentedTabs(IouKind.entries, kind, { kind = it; showSettled = false }, { it.tabLabel() })
