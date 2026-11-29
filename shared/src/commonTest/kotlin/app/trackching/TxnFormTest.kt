@@ -83,7 +83,7 @@ class TxnFormTest {
         form.selectKind(AmountKind.Income)
         assertEquals(null, form.categoryId)
     }
-    private val lunch = Txn(7, "EXPENSE", 12_050, 1, null, 3, 1_000, null, null)
+    private val lunch = Txn(7, "EXPENSE", 12_050, 1, null, 3, 1_000, null, null, "Lunch with Ana")
 
     @Test
     fun typedOfMatchesTheKeypad() {
@@ -161,5 +161,28 @@ class TxnFormTest {
         val now = LocalDateTime(2026, 11, 10, 14, 30).toInstant(zone).toEpochMilliseconds()
         val at = atTimeOfDay(LocalDate(2026, 9, 3), now, zone)
         assertEquals(LocalDateTime(2026, 9, 3, 14, 30), Instant.fromEpochMilliseconds(at).toLocalDateTime(zone))
+    }
+
+    // P4-6
+
+    @Test
+    fun typingANoteStopsAt80() {
+        val form = TxnForm(accountId = 1)
+        form.typeNote("x".repeat(90))
+        assertEquals(80, form.note.length)
+    }
+
+    @Test
+    fun aNoteIsTrimmedWhenSaved() {
+        assertEquals("Lunch with Ana", cleanNote("  Lunch with Ana "))
+        assertEquals("", cleanNote("   "))
+    }
+
+    @Test
+    fun editingKeepsTheNote() {
+        val form = TxnForm.from(lunch)
+        assertEquals("Lunch with Ana", form.note)
+        form.typeNote("Lunch with Ana and Ben ")
+        assertEquals("Lunch with Ana and Ben", form.edited(now = 5_000)!!.note)
     }
 }

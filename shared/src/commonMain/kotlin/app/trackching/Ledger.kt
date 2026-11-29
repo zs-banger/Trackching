@@ -91,17 +91,17 @@ fun Repeat_rule.toRule() = RepeatRule(
 class Ledger(private val db: TrackchingDatabase) {
 
     /** Saves an expense and returns its id, so it can be undone. Tags it to an event if given. */
-    fun logExpense(centavos: Long, categoryId: Long, accountId: Long, occurredAt: Long, eventId: Long? = null): Long =
-        insert("EXPENSE", centavos, accountId, null, categoryId, occurredAt, eventId)
+    fun logExpense(centavos: Long, categoryId: Long, accountId: Long, occurredAt: Long, eventId: Long? = null, note: String = ""): Long =
+        insert("EXPENSE", centavos, accountId, null, categoryId, occurredAt, eventId, note)
 
     /** Saves income into an account. Tags it to an event if given. */
-    fun logIncome(centavos: Long, categoryId: Long, accountId: Long, occurredAt: Long, eventId: Long? = null): Long =
-        insert("INCOME", centavos, accountId, null, categoryId, occurredAt, eventId)
+    fun logIncome(centavos: Long, categoryId: Long, accountId: Long, occurredAt: Long, eventId: Long? = null, note: String = ""): Long =
+        insert("INCOME", centavos, accountId, null, categoryId, occurredAt, eventId, note)
 
     /** Moves money between two of your own accounts. No category. */
-    fun logTransfer(centavos: Long, fromId: Long, toId: Long, occurredAt: Long): Long {
+    fun logTransfer(centavos: Long, fromId: Long, toId: Long, occurredAt: Long, note: String = ""): Long {
         require(fromId != toId) { "From and To must be different accounts" }
-        return insert("TRANSFER", centavos, fromId, toId, null, occurredAt)
+        return insert("TRANSFER", centavos, fromId, toId, null, occurredAt, note = note)
     }
 
     private fun insert(
@@ -111,13 +111,16 @@ class Ledger(private val db: TrackchingDatabase) {
         toAccountId: Long?,
         categoryId: Long?,
         occurredAt: Long,
-        eventId: Long? = null
+        eventId: Long? = null,
+        note: String = "",
     ): Long {
         require(centavos > 0) { "An amount must be more than ₱0.00" }
+        val clean = cleanNote(note)
         return db.transactionWithResult {
             db.txnQueries.insert(kind, centavos, accountId, toAccountId, categoryId, occurredAt)
             val id = db.txnQueries.lastId().executeAsOne()
             if (eventId != null) db.txnQueries.setEvent(eventId, id)
+            if (clean.isNotEmpty()) db.txnQueries.setNote(clean, id)
             id
         }
     }
@@ -219,7 +222,7 @@ class Ledger(private val db: TrackchingDatabase) {
         }
         db.txnQueries.update(
             txn.kind, txn.centavos, txn.account_id, txn.to_account_id,
-            txn.category_id, txn.occurred_at, txn.id,
+            txn.category_id, txn.occurred_at, cleanNote(txn.note), txn.id,
         )
     }
 
@@ -544,6 +547,7 @@ class Ledger(private val db: TrackchingDatabase) {
         toAccountId: Long?,
         categoryId: Long?,
         done: Long = 0,
+        note: String = "",
     ): Long {
         require(centavos > 0) { "An amount must be more than ₱0.00" }
         val end = rule.end
@@ -555,7 +559,10 @@ class Ledger(private val db: TrackchingDatabase) {
                 done,
                 kind, centavos, accountId, toAccountId, categoryId,
             )
-            db.repeatRuleQueries.lastId().executeAsOne()
+            val id = db.repeatRuleQueries.lastId().executeAsOne()
+            val clean = cleanNote(note)
+            if (clean.isNotEmpty()) db.repeatRuleQueries.setNote(clean, id)
+            id
         }
     }
 
@@ -575,7 +582,7 @@ class Ledger(private val db: TrackchingDatabase) {
     fun saveDue(due: DueRepeat, occurredAt: Long, centavos: Long = due.rule.centavos): Long? = db.transactionWithResult {
         val r = due.rule
         val moved = db.repeatRuleQueries.moveOn(id = r.id, done = due.n.toLong()).value == 1L
-        if (moved) insert(r.kind, centavos, r.account_id, r.to_account_id, r.category_id, occurredAt)
+        if (moved) insert(r.kind, centavos, r.account_id, r.to_account_id, r.category_id, occurredAt, note = r.note)
             .also { db.txnQueries.setRepeat(r.id, it) }
         else null
     }
@@ -594,10 +601,11 @@ class Ledger(private val db: TrackchingDatabase) {
         occurredAt: Long,
         eventId: Long?,
         rule: RepeatRule,
+        note: String = "",
     ): Long = db.transactionWithResult {
         // This transaction is time number 0, so the rule starts at done = 1 (decision 1).
-        val ruleId = addRepeat(rule, kind, centavos, accountId, toAccountId, categoryId, done = 1)
-        val id = insert(kind, centavos, accountId, toAccountId, categoryId, occurredAt, eventId)
+        val ruleId = addRepeat(rule, kind, centavos, accountId, toAccountId, categoryId, done = 1, note = note)
+        val id = insert(kind, centavos, accountId, toAccountId, categoryId, occurredAt, eventId, note)
         db.txnQueries.setRepeat(ruleId, id)
         id
     }
@@ -609,7 +617,7 @@ class Ledger(private val db: TrackchingDatabase) {
         val ruleId = requireNotNull(txn.repeat_id) { "This transaction doesn't repeat" }
         update(txn)
         db.repeatRuleQueries.updateTemplate(
-            txn.kind, txn.centavos, txn.account_id, txn.to_account_id, txn.category_id, ruleId,
+            txn.kind, txn.centavos, txn.account_id, txn.to_account_id, txn.category_id, cleanNote(txn.note), ruleId,
         )
     }
 
@@ -739,14 +747,14 @@ class Ledger(private val db: TrackchingDatabase) {
             require(total >= paid) { alreadyPaidMessage(paid) }
         }
         val txnId = old.txn_id?.also {
-            db.txnQueries.update(IOU, iou.kind.sign * iou.centavos, accountId, null, null, occurredAt, it)
+            db.txnQueries.update(IOU, iou.kind.sign * iou.centavos, accountId, null, null, occurredAt, "", it)
         } ?: insertIouMoney(iou, accountId, occurredAt)
         val category = iou.paidFor
         val oldSpend = old.spend_txn_id
         val spendId = when {
             category == null -> null
             oldSpend != null -> oldSpend.also {
-                db.txnQueries.update("EXPENSE", iou.centavos, accountId, null, category, occurredAt, it)
+                db.txnQueries.update("EXPENSE", iou.centavos, accountId, null, category, occurredAt, "", it)
             }
             else -> insertSpend(iou.centavos, accountId, category, occurredAt)
         }
@@ -942,12 +950,13 @@ class Ledger(private val db: TrackchingDatabase) {
         occurredAt: Long,
         eventId: Long?,
         plan: NewCardPlan,
+        note: String = "",
     ): Long = db.transactionWithResult {
         require(isCredit(accountId)) { "Installments are for credit accounts" }
         require(plan.payments.isNotEmpty()) { "A plan needs payments" }
         require(plan.payments.sumOf { it.centavos } >= price) { "The payments add up to less than the price" }
         require(plan.payments.sumOf { it.interest } == plan.payments.sumOf { it.centavos } - price) { "The interest parts don't add up" }
-        val txnId = insert("EXPENSE", price, accountId, null, categoryId, occurredAt, eventId)
+        val txnId = insert("EXPENSE", price, accountId, null, categoryId, occurredAt, eventId, note)
         db.creditQueries.insertPlan(accountId, plan.name.trim().ifEmpty { "Installments" }, price, txnId)
         val planId = db.creditQueries.lastId().executeAsOne()
         plan.payments.forEachIndexed { i, p ->
@@ -1141,13 +1150,13 @@ class Ledger(private val db: TrackchingDatabase) {
         },
         eventRuns = db.eventQueries.allRuns().executeAsList().map { RunBackup(it.id, it.event_id, it.start_date, it.end_date) },
         txns = db.txnQueries.backupAll().executeAsList().map {
-            TxnBackup(it.id, it.kind, it.centavos, it.account_id, it.to_account_id, it.category_id, it.occurred_at, it.event_id, it.repeat_id)
+            TxnBackup(it.id, it.kind, it.centavos, it.account_id, it.to_account_id, it.category_id, it.occurred_at, it.event_id, it.repeat_id, it.note)
         },
         settings = db.settingQueries.backupAll().executeAsList().associate { it.key to it.value_ },
         repeats = db.repeatRuleQueries.allRules().executeAsList().map {
             RepeatBackup(
                 it.id, it.every, it.unit, it.start_date, it.times, it.until_date, it.done,
-                it.kind, it.centavos, it.account_id, it.to_account_id, it.category_id,
+                it.kind, it.centavos, it.account_id, it.to_account_id, it.category_id, it.note,
             )
         },
         people = db.iouQueries.backupPeople().executeAsList().map { PersonBackup(it.id, it.name) },
@@ -1190,11 +1199,11 @@ class Ledger(private val db: TrackchingDatabase) {
             file.repeats.forEach {
                 db.repeatRuleQueries.backupInsert(
                     it.id, it.every, it.unit, it.startDate, it.times, it.untilDate, it.done,
-                    it.kind, it.centavos, it.accountId, it.toAccountId, it.categoryId,
+                    it.kind, it.centavos, it.accountId, it.toAccountId, it.categoryId, it.note,
                 )
             }
             file.txns.forEach {
-                db.txnQueries.backupInsert(it.id, it.kind, it.centavos, it.accountId, it.toAccountId, it.categoryId, it.occurredAt, it.eventId, it.repeatId)
+                db.txnQueries.backupInsert(it.id, it.kind, it.centavos, it.accountId, it.toAccountId, it.categoryId, it.occurredAt, it.eventId, it.repeatId, it.note)
             }
             // After txns: an IOU and its payments point at their transactions.
             file.people.forEach { db.iouQueries.backupInsertPerson(it.id, it.name) }
@@ -1305,7 +1314,7 @@ class Ledger(private val db: TrackchingDatabase) {
 
     /** Every transaction as a spreadsheet, oldest first. */
     fun csv(zone: TimeZone): String {
-        val header = csvLine(listOf("date", "type", "amount", "account", "to account", "category", "subcategory", "event", "person"))
+        val header = csvLine(listOf("date", "type", "amount", "account", "to account", "category", "subcategory", "event", "person", "note"))
         val rows = db.txnQueries.csvRows().executeAsList().map {
             csvLine(listOf(
                 dayOf(it.occurred_at, zone).toString(),
@@ -1317,6 +1326,7 @@ class Ledger(private val db: TrackchingDatabase) {
                 it.subcategory,
                 it.event,
                 it.person,
+                it.note,
             ))
         }
         return (listOf(header) + rows).joinToString("\r\n", postfix = "\r\n")

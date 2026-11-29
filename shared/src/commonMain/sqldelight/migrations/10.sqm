@@ -1,0 +1,5 @@
+-- P4-6: a short note on a transaction ("Lunch with Ana"). Existing transactions get an empty one.
+ALTER TABLE txn ADD COLUMN note TEXT NOT NULL DEFAULT '';
+
+-- A repeat keeps the note too, so each transaction it saves gets a copy.
+ALTER TABLE repeat_rule ADD COLUMN note TEXT NOT NULL DEFAULT '';
