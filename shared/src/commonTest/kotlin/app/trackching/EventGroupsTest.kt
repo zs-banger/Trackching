@@ -52,4 +52,23 @@ class EventGroupsTest {
     @Test
     fun aOneTimeRowShowsItsDates() =
         assertEquals("Since Oct 1, 2026", eventDatesLabel(event(1), nov3, DayOfWeek.MONDAY))
+
+    // P4-13: the event screen's banner
+
+    @Test
+    fun bannerTags() {
+        assertEquals("Ends today", bannerTag(Shown(nov3, nov3), nov3))
+        assertEquals("Ends Fri, 11/06", bannerTag(Shown(LocalDate(2026, 11, 1), LocalDate(2026, 11, 6)), nov3))
+        assertEquals("Starts Tue, 12/01", bannerTag(Shown(LocalDate(2026, 12, 1), null), nov3))
+        assertEquals("Ended Sat, 10/31", bannerTag(Shown(LocalDate(2026, 10, 1), LocalDate(2026, 10, 31)), nov3))
+        assertNull(bannerTag(Shown(LocalDate(2026, 10, 1), null), nov3))
+    }
+
+    @Test
+    fun stampAndPeriodNames() {
+        assertEquals("NOV 3", stampDate(nov3))
+        assertEquals("Today", periodName(EventPeriod(nov3, nov3), nov3))
+        assertEquals("Nov 2", periodName(EventPeriod(LocalDate(2026, 11, 2), LocalDate(2026, 11, 2)), nov3))
+        assertEquals("Nov 2–8", periodName(EventPeriod(LocalDate(2026, 11, 2), LocalDate(2026, 11, 8)), nov3))
+    }
 }
