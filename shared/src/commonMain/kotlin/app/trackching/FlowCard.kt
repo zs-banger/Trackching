@@ -52,20 +52,14 @@ fun FlowCard(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Text(
                 "${flow.count} ${if (flow.count == 1) "transaction" else "transactions"}" + if (onOpenAll != null) " ›" else "",
-                Modifier.weight(1f).then(if (onOpenAll != null) Modifier.clickable(onClick = onOpenAll) else Modifier),
+                Modifier.weight(1f).then(if (onOpenAll != null) Modifier.clickable(role = Role.Button, onClick = onOpenAll) else Modifier),
                 color = c.ink2,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
             )
             Column(horizontalAlignment = Alignment.End) {
                 Text("NET", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    shown(formatAmount(flow.net, kindOfNet(flow.net))),
-                    color = colorOfNet(flow.net),
-                    fontSize = 26.sp,
-                    fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                )
+                AmountText(flow.net, kindOfNet(flow.net), color = colorOfNet(flow.net), fontSize = 26.sp)
             }
         }
 
@@ -115,12 +109,12 @@ private fun FlowTile(
     Column(
         modifier
             .background(c.field)
-            .clickable(role = Role.Tab, onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text("${label.uppercase()} ›", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Text(shown(formatAmount(centavos, kind)), color = color, fontSize = 18.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+        AmountText(centavos, kind, color = color, fontSize = 18.sp)
     }
 }
 

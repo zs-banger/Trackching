@@ -182,7 +182,7 @@ fun SettingsScreen(
                 .padding(vertical = 14.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Text("ERASE ALL DATA", color = c.alert, fontSize = 18.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
+            Text("ERASE ALL DATA", color = c.alertInk, fontSize = 18.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -197,7 +197,7 @@ fun SettingsScreen(
                     confirming = false
                     ledger.eraseAll()
                     onErased()
-                }) { Text("Erase", color = c.alert, fontWeight = FontWeight.Bold) }
+                }) { Text("Erase", color = c.alertInk, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 Row {
@@ -232,7 +232,7 @@ fun SettingsScreen(
                     } catch (e: Exception) {
                         message = DamagedFile
                     }
-                }) { Text("Restore", color = c.alert, fontWeight = FontWeight.Bold) }
+                }) { Text("Restore", color = c.alertInk, fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { toRestore = null }) { Text("Cancel") } },
         )

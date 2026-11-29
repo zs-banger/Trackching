@@ -11,13 +11,13 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -67,6 +68,7 @@ fun Tag(text: String, modifier: Modifier = Modifier, second: String? = null) {
         Text(
             text.uppercase(),
             modifier = modifier
+                .semantics { heading() } // P5-2: TalkBack can jump from section to section
                 .padding(end = 6.dp, bottom = 5.dp) // room for the edge
                 .offsetShadow(c.orange)
                 .background(c.blue)
@@ -74,9 +76,10 @@ fun Tag(text: String, modifier: Modifier = Modifier, second: String? = null) {
             color = c.onBlue,
             style = StickerText,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     } else {
-        Column(modifier) {
+        Column(modifier.semantics(mergeDescendants = true) { heading() }) {
             Text(
                 text.uppercase(),
                 modifier = Modifier
@@ -86,6 +89,7 @@ fun Tag(text: String, modifier: Modifier = Modifier, second: String? = null) {
                 color = c.onBlue,
                 style = StickerText,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 second.uppercase(),
@@ -97,6 +101,7 @@ fun Tag(text: String, modifier: Modifier = Modifier, second: String? = null) {
                 color = c.onOrange,
                 style = StickerText,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -120,7 +125,7 @@ fun StickerTitle(text: String, modifier: Modifier = Modifier) {
         lineHeight = 38.sp,
         fontFamily = TrackchingTheme.fonts.condensed,
         fontWeight = FontWeight.ExtraBold,
-        maxLines = 1,
+        // No maxLines (P5-2): at the largest text sizes a long title wraps instead of being cut off.
     )
 }
 
@@ -158,7 +163,8 @@ fun categoryLetter(name: String): String =
 /** A category's colored square with its first letter (P4-10). Pass the main's color for a subcategory. */
 @Composable
 fun LetterSquare(name: String, color: Color, modifier: Modifier = Modifier, size: Dp = 28.dp) {
-    Box(modifier.size(size).background(color), contentAlignment = Alignment.Center) {
+    // clearAndSetSemantics (P5-2): only decoration, so TalkBack says "Food", not "F, Food".
+    Box(modifier.size(size).background(color).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         Text(
             categoryLetter(name),
             color = Color.White,
@@ -220,21 +226,25 @@ fun Bar(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        // heightIn, not height (P5-2): at large text sizes the bar grows to fit its amount.
         Box(
             Modifier
                 .padding(start = 6.dp, end = 7.dp, bottom = 6.dp)
                 .fillMaxWidth()
-                .height(height)
+                .heightIn(min = height)
                 .offsetShadow(c.blue, x = 7.dp, y = 6.dp)
                 .background(c.track),
         ) {
-            Row(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f))) {
-                val striped = held.coerceIn(0f, 1f)
-                if (striped < 1f) Box(Modifier.fillMaxHeight().weight(1f - striped).background(c.orange))
-                if (striped > 0f) Box(Modifier.fillMaxHeight().weight(striped).heldStripes(c.orange, c.track))
+            // The fill takes the bar's size, whatever the content row below makes it.
+            Box(Modifier.matchParentSize()) {
+                Row(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f, 1f))) {
+                    val striped = held.coerceIn(0f, 1f)
+                    if (striped < 1f) Box(Modifier.fillMaxHeight().weight(1f - striped).background(c.orange))
+                    if (striped > 0f) Box(Modifier.fillMaxHeight().weight(striped).heldStripes(c.orange, c.track))
+                }
             }
             Row(
-                Modifier.fillMaxSize().padding(horizontal = 6.dp),
+                Modifier.fillMaxWidth().heightIn(min = height).padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
                 content = content,
@@ -305,7 +315,9 @@ fun StickerAction(
 ) {
     val c = TrackchingTheme.colors
     OffsetBlock(
-        modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        modifier
+            .minimumInteractiveComponentSize() // P5-2: at least 48 dp to tap, even the small ones
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         color = when { !enabled -> c.line; primary -> c.orange; else -> c.band },
         edge = if (enabled) c.blue else c.line,
     ) {
@@ -327,7 +339,8 @@ fun StickerAction(
 fun SwitchRow(label: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val c = TrackchingTheme.colors
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Switch) { onChange(!checked) }.padding(vertical = 8.dp),
+        // toggleable, not clickable (P5-2): TalkBack also says whether it's on or off.
+        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {

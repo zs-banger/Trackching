@@ -89,7 +89,7 @@ fun IouScreen(
                         Text(
                             "OVERDUE",
                             Modifier.background(c.alert).padding(horizontal = 8.dp, vertical = 2.dp),
-                            color = c.onOrange, fontSize = 12.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
+                            color = c.onBlue, fontSize = 12.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
                         )
                     }
                 }
@@ -141,7 +141,7 @@ fun IouScreen(
                     val extra = if (p.interest_centavos > 0) " · incl. ₱ ${formatCentavos(p.interest_centavos)} interest" else ""
                     Text(p.account + extra, color = c.ink2, fontSize = 13.sp)
                 }
-                Text(shown(formatAmount(p.total, AmountKind.Transfer)), color = c.ink, fontSize = 18.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
+                AmountText(p.total, AmountKind.Transfer, color = c.ink, fontSize = 18.sp)
             }
         }
     }
