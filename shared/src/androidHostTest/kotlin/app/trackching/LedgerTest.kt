@@ -2332,4 +2332,17 @@ class LedgerTest {
         val tile = ledger.quickCategories("EXPENSE", 100).first { it.id == sub.id }
         assertEquals(main.color, tile.color)
     }
+
+    @Test
+    fun sampleDataAddsYearsOfTransactions() {
+        val zone = TimeZone.of("Asia/Manila")
+        val today = LocalDate(2026, 11, 29)
+        gcash() // a second account, so the transfers go in too
+        val added = ledger.addSampleData(today, zone)
+
+        assertTrue(added in 9_000L..11_000L, "$added added")
+        assertEquals(added, db.txnQueries.countAll().executeAsOne())
+        val history = runBlocking { ledger.history().first() }
+        assertEquals(added.toInt(), history.size)
+    }
 }

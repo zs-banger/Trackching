@@ -1,6 +1,7 @@
 package app.trackching
 
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -17,6 +18,8 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         val database = createDatabase(applicationContext)
         val version = packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+        // P5-3: true only for the debug build ("Trackching Dev"), so the sample data button never ships.
+        val devTools = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         // A rotation doesn't open it again.
         if (savedInstanceState == null) opening = targetOf(intent)
         // Keeps the daily check going, e.g. after a restore brought the switches back on.
@@ -25,7 +28,7 @@ class MainActivity : FragmentActivity() {
             AppShell(database, version, opening = opening, onOpened = {
                 opening = null
                 intent.removeExtra(OpenExtra)
-            })
+            }, devTools = devTools)
         }
     }
 
