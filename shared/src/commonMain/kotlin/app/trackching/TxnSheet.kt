@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.trackching.db.MostUsed
@@ -432,13 +433,12 @@ private fun CategoryGrid(
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 row.forEach { cat ->
                     if (cat == null) {
-                        CategoryTile("More", "…", Color(0xFF5C616C), null, false, Modifier.weight(1f), onMore)
+                        CategoryTile("More", Color(0xFF5C616C), null, false, Modifier.weight(1f), onMore, letter = "…")
                     } else {
                         CategoryTile(
                             name = cat.name,
-                            letter = cat.name.take(1),
-                            color = Color(cat.color),
-                            parent = cat.parent_name?.substringBefore(' '),
+                            color = Color(cat.color), // the main's color (P4-10)
+                            parent = cat.parent_name,
                             selected = cat.id == selected,
                             modifier = Modifier.weight(1f),
                             onClick = { onPick(cat.id) },
@@ -454,12 +454,12 @@ private fun CategoryGrid(
 @Composable
 private fun CategoryTile(
     name: String,
-    letter: String,
     color: Color,
     parent: String?,
     selected: Boolean,
     modifier: Modifier,
     onClick: () -> Unit,
+    letter: String? = null, // null = the name's first letter
 ) {
     val c = TrackchingTheme.colors
     Column(
@@ -473,8 +473,12 @@ private fun CategoryTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(Modifier.size(28.dp).background(color), contentAlignment = Alignment.Center) {
-            Text(letter, color = Color.White, fontSize = 15.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
+        if (letter == null) {
+            LetterSquare(name, color)
+        } else {
+            Box(Modifier.size(28.dp).background(color), contentAlignment = Alignment.Center) {
+                Text(letter, color = Color.White, fontSize = 15.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
+            }
         }
         Text(
             name,
@@ -486,7 +490,7 @@ private fun CategoryTile(
             maxLines = 2,
         )
         if (parent != null) {
-            Text(parent, color = if (selected) c.onBlue else c.ink2, fontSize = 11.sp, maxLines = 1)
+            Text(parent, color = if (selected) c.onBlue else c.ink2, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
