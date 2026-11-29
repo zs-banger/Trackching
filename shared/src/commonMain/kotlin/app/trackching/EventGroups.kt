@@ -65,3 +65,21 @@ fun eventDatesLabel(event: EventRow, today: LocalDate, weekStart: DayOfWeek): St
     val index = currentIndex(periods, event.end, today) ?: return repeatLabel(repeat)
     return "${repeatLabel(repeat)} · ${periodLabel(periods.period(index))}"
 }
+
+/** The days the event screen is showing (P4-13): a period, a run, or the whole event. Null [last] = ongoing. */
+data class Shown(val first: LocalDate, val last: LocalDate?)
+
+/** The banner's orange tag: "Starts Mon, 12/01", "Ends today", "Ends Fri, 11/06", "Ended Fri, 11/06", or none when ongoing. */
+fun bannerTag(shown: Shown, today: LocalDate): String? = when {
+    today < shown.first -> "Starts ${shortDate(shown.first)}"
+    shown.last == null -> null
+    shown.last < today -> "Ended ${shortDate(shown.last)}"
+    else -> endsLabel(shown.last, today)
+}
+
+/** The blue stamp's date: "NOV 3", the first day shown. */
+fun stampDate(date: LocalDate): String = "${date.month.name.take(3)} ${date.day}"
+
+/** "Today" for a one-day period that is today, else the period's dates ("Nov 3–9"). */
+fun periodName(p: EventPeriod, today: LocalDate): String =
+    if (p.first == p.last && p.first == today) "Today" else periodLabel(p)
