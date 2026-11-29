@@ -1,6 +1,10 @@
 package app.trackching
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -89,57 +93,83 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         BackLink(backTo, onBack)
-        Text("Settings", fontSize = 28.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold, color = c.ink)
+        StickerTitle("Settings")
 
-        Group("Look")
-        Text("Theme", color = c.ink2)
-        SegmentedTabs(
-            options = ThemeChoice.entries,
-            selected = theme,
-            onSelect = onTheme,
-            label = { it.label },
-        )
-        Text("Week starts on", color = c.ink2)
-        SegmentedTabs(
-            options = listOf(DayOfWeek.MONDAY, DayOfWeek.SUNDAY),
-            selected = weekStart,
-            onSelect = {
-                weekStart = it
-                ledger.setWeekStart(it)
-            },
-            label = { if (it == DayOfWeek.SUNDAY) "Sunday" else "Monday" },
-        )
+        // P4-19: grouped cards, each setting with a line under it.
+        BoxedSection("Appearance", Modifier.padding(top = 8.dp)) {
+            SettingLabel("Theme", "System follows your phone's light or dark mode")
+            SegmentedTabs(
+                options = ThemeChoice.entries,
+                selected = theme,
+                onSelect = onTheme,
+                label = { it.label },
+            )
+            SettingLabel("Week starts on", "The first day of each week on Home and in events")
+            SegmentedTabs(
+                options = listOf(DayOfWeek.MONDAY, DayOfWeek.SUNDAY),
+                selected = weekStart,
+                onSelect = {
+                    weekStart = it
+                    ledger.setWeekStart(it)
+                },
+                label = { if (it == DayOfWeek.SUNDAY) "Sunday" else "Monday" },
+            )
+        }
 
-        Group("Manage")
-        LinkRow("Accounts", plural(accounts, "account"), onManageAccounts)
-        LinkRow("Categories", plural(categories, "category", "categories"), onManageCategories)
+        BoxedSection("Backup", Modifier.padding(top = 8.dp)) {
+            val lastInfo = lastBackupOf(last, today)
+            Text(
+                lastInfo.text,
+                color = if (lastInfo.overdue) c.orangeInk else c.ink,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StickerAction("BACK UP NOW", primary = true, Modifier.weight(1f)) { backUp() }
+                StickerAction("RESTORE", primary = false, Modifier.weight(1f)) { openFile() }
+            }
+            if (remindersSupported) {
+                Reminders(ledger, listOf(ReminderSwitch.Backup), onRefused = { message = NotificationsOff })
+            }
+            LinkRow("Export CSV", "Every transaction as a spreadsheet file", "Save ›") {
+                saveCsv("trackching-transactions-$today.csv", ledger.csv(zone))
+            }
+            Text(KeepTheFile, color = c.ink2, fontSize = 13.sp)
+        }
 
-        Group("Backup")
-        LinkRow("Back up now", "Save ›") { backUp() }
-        val lastInfo = lastBackupOf(last, today)
-        Text(
-            "Last backup: ${lastInfo.text}",
-            color = if (lastInfo.overdue) c.orangeInk else c.ink2,
-            fontWeight = if (lastInfo.overdue) FontWeight.Bold else FontWeight.Normal,
-        )
-        LinkRow("Restore", "Pick a file ›") { openFile() }
-        LinkRow("Export CSV", "Save ›") {
-            saveCsv("trackching-transactions-$today.csv", ledger.csv(zone))
+        BoxedSection("Manage", Modifier.padding(top = 8.dp)) {
+            LinkRow("Accounts", "Reorder, archive and restore", "${plural(accounts, "account")} ›", onManageAccounts)
+            LinkRow("Categories", "Add, rename and delete", "${plural(categories, "category", "categories")} ›", onManageCategories)
         }
 
         if (remindersSupported) {
-            Group("Reminders · Android only")
-            Reminders(ledger, onRefused = { message = NotificationsOff })
+            BoxedSection("Reminders · Android only", Modifier.padding(top = 8.dp)) {
+                Reminders(ledger, listOf(ReminderSwitch.Ious, ReminderSwitch.Repeats), onRefused = { message = NotificationsOff })
+            }
         }
 
-        Group("About")
-        Text("Your data never leaves this phone.", color = c.ink)
-        Text("Version $version", color = c.ink2)
-        LinkRow("Public code", "GitHub ›") { uri.openUri(PublicCodeUrl) }
+        BoxedSection("About", Modifier.padding(top = 8.dp)) {
+            Text(
+                "Your data never leaves this phone.",
+                Modifier.fillMaxWidth().background(c.blue).padding(12.dp),
+                color = c.onBlue,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            LinkRow("Version", "The version you're running", version, onClick = null)
+            LinkRow("Public code", "Anyone can read how Trackching works", "GitHub ›") { uri.openUri(PublicCodeUrl) }
+        }
 
-        Spacer(Modifier.height(24.dp))
-        TextButton(onClick = { confirming = true }, Modifier.fillMaxWidth()) {
-            Text("Erase all data", color = c.alert, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(16.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .border(2.dp, c.alert)
+                .clickable(role = Role.Button) { confirming = true }
+                .padding(vertical = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("ERASE ALL DATA", color = c.alert, fontSize = 18.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
         }
         Spacer(Modifier.height(24.dp))
     }
@@ -209,10 +239,10 @@ const val NotificationsOff =
 
 /** P3-11: the three switches. Turning one on asks for notification permission the first time. */
 @Composable
-private fun Reminders(ledger: Ledger, onRefused: () -> Unit) {
+private fun Reminders(ledger: Ledger, switches: List<ReminderSwitch>, onRefused: () -> Unit) {
     val control = rememberReminderControl()
     val on = remember(ledger) { mutableStateMapOf<ReminderSwitch, Boolean>().apply { ReminderSwitch.entries.forEach { put(it, ledger.reminderOn(it)) } } }
-    ReminderSwitch.entries.forEach { switch ->
+    switches.forEach { switch ->
         SwitchRow(switch.title, switch.detail, on[switch] == true) { want ->
             if (!want) {
                 on[switch] = false
@@ -248,26 +278,52 @@ private fun SwitchRow(label: String, detail: String, checked: Boolean, onChange:
     }
 }
 
+/** P4-19: where to keep a backup file, under Backup. */
+const val KeepTheFile = "Keep the file somewhere safe, like Google Drive or Files. Restore replaces everything on this phone."
+
+/** A setting's name with the line explaining it. */
 @Composable
-private fun Group(title: String) {
-    Text(
-        title.uppercase(),
-        Modifier.padding(top = 16.dp),
-        color = TrackchingTheme.colors.ink2,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Bold,
-    )
+private fun SettingLabel(label: String, detail: String) {
+    val c = TrackchingTheme.colors
+    Column {
+        Text(label, color = c.ink, fontWeight = FontWeight.Bold)
+        Text(detail, color = c.ink2, fontSize = 13.sp)
+    }
 }
 
 @Composable
-private fun LinkRow(label: String, value: String, onClick: () -> Unit) {
+private fun LinkRow(label: String, detail: String, value: String, onClick: (() -> Unit)?) {
     val c = TrackchingTheme.colors
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 12.dp),
+        Modifier.fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.weight(1f), color = c.ink, fontWeight = FontWeight.Bold)
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(label, color = c.ink, fontWeight = FontWeight.Bold)
+            Text(detail, color = c.ink2, fontSize = 13.sp)
+        }
         Text(value, color = c.ink2)
+    }
+}
+
+@Composable
+private fun StickerAction(label: String, primary: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = TrackchingTheme.colors
+    OffsetBlock(
+        modifier.clickable(role = Role.Button, onClick = onClick),
+        color = if (primary) c.orange else c.band,
+        edge = c.blue,
+    ) {
+        Text(
+            label,
+            Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            color = if (primary) c.onOrange else c.ink,
+            fontSize = 17.sp,
+            fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
