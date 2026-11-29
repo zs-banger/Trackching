@@ -357,6 +357,15 @@ class LedgerTest {
     }
 
     @Test
+    fun theAppLockIsOffUntilTurnedOn() {
+        assertFalse(ledger.appLockOn())
+        ledger.setAppLock(true)
+        assertTrue(ledger.appLockOn())
+        ledger.setAppLock(false)
+        assertFalse(ledger.appLockOn())
+    }
+
+    @Test
     fun deleteThenRestoreIsExact() {
         val id = ledger.logExpense(12_000, category("Meals"), cash(), 1_234)
         val before = ledger.get(id)!!
