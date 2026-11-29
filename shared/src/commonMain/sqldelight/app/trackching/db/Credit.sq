@@ -67,6 +67,21 @@ JOIN credit_plan p ON p.id = ci.plan_id
 WHERE p.account_id = ? AND ci.paid_txn_id IS NULL;
 
 -- Undo of a bill payment: waiting again.
+-- P4-16: interest on a card's plans that isn't charged yet. It's added when each payment is made.
+waitingInterest:
+SELECT CAST(COALESCE(SUM(ci.interest_centavos), 0) AS INTEGER)
+FROM credit_installment ci
+JOIN credit_plan p ON p.id = ci.plan_id
+WHERE p.account_id = ? AND ci.paid_txn_id IS NULL;
+
+-- P4-16: money paid into a card (bill payments), newest first, with the account it came from.
+paymentsTo:
+SELECT t.id, t.centavos, t.occurred_at, a.name AS from_name
+FROM txn t
+JOIN account a ON a.id = t.account_id
+WHERE t.kind = 'TRANSFER' AND t.to_account_id = ?
+ORDER BY t.occurred_at DESC, t.id DESC;
+
 unmarkPaid:
 UPDATE credit_installment SET interest_txn_id = NULL, paid_txn_id = NULL WHERE id = ?;
 

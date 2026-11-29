@@ -45,7 +45,7 @@ fun IousScreen(
     onOpenDueSoon: () -> Unit,
     onNew: (IouKind) -> Unit,
     onOpenIou: (Long) -> Unit = {},
-    onBillPaid: (String, BillPaid) -> Unit = { _, _ -> },
+    onOpenCredit: (Long) -> Unit = {},
 ) {
     val c = TrackchingTheme.colors
     val loaded by remember(ledger, today) { ledger.ious(today) }.collectAsState(initial = null)
@@ -54,9 +54,6 @@ fun IousScreen(
     var showSettled by rememberSaveable { mutableStateOf(false) }
     val view = remember(rows, kind) { tabOf(rows, kind) }
     val credit by remember(ledger) { ledger.creditAccounts() }.collectAsState(initial = emptyList())
-    var charging by remember { mutableStateOf<CreditAccounts?>(null) }
-    var paying by remember { mutableStateOf<CreditAccounts?>(null) }
-    var borrowing by remember { mutableStateOf<CreditAccounts?>(null) }
     val plans by remember(ledger) { ledger.cardPlanLines() }.collectAsState(initial = emptyList())
 
     val totals = remember(rows, credit) { tabTotals(rows, totalOwed(credit)) }
@@ -90,7 +87,7 @@ fun IousScreen(
             item(key = "credit") {
                 BoxedSection("Credit accounts", Modifier.padding(horizontal = 16.dp)) {
                     credit.forEach { card ->
-                        CreditRow(card, today, plans.filter { it.accountId == card.id }, onCharge = { charging = card }, onPay = { paying = card }, onBorrow = { borrowing = card })
+                        CreditRow(card, today, plans.filter { it.accountId == card.id }, onClick = { onOpenCredit(card.id) })
                     }
                 }
             }
@@ -124,12 +121,6 @@ fun IousScreen(
                 }
             }
         }
-    }
-
-    charging?.let { card -> ChargeSheet(ledger, card, onDismiss = { charging = null }) }
-    borrowing?.let { card -> BorrowSheet(ledger, card, onDismiss = { borrowing = null }) }
-    paying?.let { card ->
-        PayBillSheet(ledger, card, plans.filter { it.accountId == card.id }, onDismiss = { paying = null }, onPaid = onBillPaid)
     }
 }
 
@@ -173,10 +164,10 @@ private fun TabCard(kind: IouKind, total: Long, selected: Boolean, onClick: () -
 
 /** A card or lender: its color, name, "Due Nov 15 · in 12 days", the minimum and what's owed. */
 @Composable
-private fun CreditRow(card: CreditAccounts, today: LocalDate, plans: List<CardPlanLine>, onCharge: () -> Unit, onPay: () -> Unit, onBorrow: () -> Unit) {
+private fun CreditRow(card: CreditAccounts, today: LocalDate, plans: List<CardPlanLine>, onClick: () -> Unit) {
     val c = TrackchingTheme.colors
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        Modifier.fillMaxWidth().clickable(onClickLabel = "Open", onClick = onClick).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -201,16 +192,9 @@ private fun CreditRow(card: CreditAccounts, today: LocalDate, plans: List<CardPl
                 }
             }
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text("${shown(formatAmount(card.owedNow, AmountKind.Transfer))} owed", color = c.ink, fontSize = 18.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
-            TextButton(onClick = onCharge) { Text("+ ADD CHARGE", color = c.orangeInk, fontWeight = FontWeight.Bold) }
-            // P3-13: disabled when nothing is owed.
-            TextButton(onClick = onPay, enabled = card.owedNow > 0) {
-                Text("PAY BILL", color = if (card.owedNow > 0) c.orangeInk else c.ink2, fontWeight = FontWeight.Bold)
-            }
-            // P3-18: a cash loan, like GLoan or a cash advance.
-            TextButton(onClick = onBorrow) { Text("BORROW", color = c.orangeInk, fontWeight = FontWeight.Bold) }
-        }
+        // P4-16: the buttons moved to the card's own page.
+        Text("${shown(formatAmount(card.owedNow, AmountKind.Transfer))} owed", color = c.ink, fontSize = 18.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
+        Text("›", color = c.ink2, fontSize = 20.sp, fontWeight = FontWeight.Bold)
     }
 }
 
