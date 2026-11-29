@@ -149,7 +149,7 @@ fun CreditScreen(
                         Text("Other charges", color = c.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         Text("Purchases and fees with no installments", color = c.ink2, fontSize = 13.sp)
                     }
-                    Text(shown(formatAmount(other, AmountKind.Transfer)), color = c.ink, fontSize = 17.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
+                    AmountText(other, AmountKind.Transfer, color = c.ink, fontSize = 17.sp)
                 }
             }
         }
@@ -159,12 +159,12 @@ fun CreditScreen(
                 Text("No bill payments yet.", color = c.ink2, fontSize = 15.sp)
             }
             payments.forEach { p ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(dateLabel(dayOf(p.occurred_at, zone)), color = c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text("From ${p.from_name}", color = c.ink2, fontSize = 13.sp)
                     }
-                    Text(shown(formatAmount(p.centavos, AmountKind.Transfer)), color = c.ink, fontSize = 17.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
+                    AmountText(p.centavos, AmountKind.Transfer, color = c.ink, fontSize = 17.sp)
                 }
             }
         }

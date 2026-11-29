@@ -210,11 +210,11 @@ private fun AccountShareRow(account: Balances, percent: Int, total: Long, held: 
             held = heldShare(account.balance, held),
             modifier = Modifier.weight(1f),
         ) {
-            Text(
-                shown(formatAmount(account.balance, if (account.balance < 0) AmountKind.Expense else AmountKind.Transfer)),
+            AmountText(
+                account.balance,
+                if (account.balance < 0) AmountKind.Expense else AmountKind.Transfer,
                 color = c.onOrange,
-                fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
+                fontSize = 16.sp,
             )
         }
         Text(

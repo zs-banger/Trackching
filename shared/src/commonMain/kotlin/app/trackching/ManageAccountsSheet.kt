@@ -5,10 +5,12 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,7 +34,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -110,6 +114,17 @@ private fun ReorderableAccounts(
         list.forEach { account ->
             key(account.id) {
                 val dragged = draggingId == account.id
+                val at = list.indexOfFirst { it.id == account.id }
+                // P5-2: one step up (-1) or down (+1), for TalkBack's Move up and Move down.
+                val moveBy: (Int) -> Boolean = { step ->
+                    val from = list.indexOfFirst { it.id == account.id }
+                    val to = from + step
+                    if (from >= 0 && to in list.indices) {
+                        list = list.moved(from, to)
+                        onReorder(list.map { it.id })
+                        true
+                    } else false
+                }
                 AccountLine(
                     account,
                     Modifier
@@ -121,7 +136,14 @@ private fun ReorderableAccounts(
                             Modifier
                                 .width(44.dp)
                                 .fillMaxHeight()
-                                .semantics { contentDescription = "Drag to reorder ${account.name}" }
+                                .semantics {
+                                    contentDescription = "Drag to reorder ${account.name}"
+                                    // P5-2: TalkBack can't drag, so it gets Move up and Move down instead.
+                                    customActions = listOfNotNull(
+                                        if (at > 0) CustomAccessibilityAction("Move up") { moveBy(-1) } else null,
+                                        if (at < list.lastIndex) CustomAccessibilityAction("Move down") { moveBy(1) } else null,
+                                    )
+                                }
                                 .pointerInput(account.id) {
                                     detectDragGestures(
                                         onDragStart = { draggingId = account.id; offset = 0f },
@@ -176,7 +198,8 @@ private fun AccountLine(
 ) {
     val c = TrackchingTheme.colors
     Row(
-        modifier.fillMaxWidth().height(RowHeight),
+        // At least RowHeight, taller when large text needs it (P5-2). IntrinsicSize.Min lets the drag handle fill it.
+        modifier.fillMaxWidth().heightIn(min = RowHeight).height(IntrinsicSize.Min),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

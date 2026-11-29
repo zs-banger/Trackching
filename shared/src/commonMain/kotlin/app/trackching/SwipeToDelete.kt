@@ -51,7 +51,7 @@ fun SwipeToDelete(onDelete: (() -> Boolean)?, content: @Composable () -> Unit) {
         },
     ) {
         // Under the row: red, with Delete on the right, uncovered as the row slides left.
-        Box(Modifier.matchParentSize().background(c.expense), contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.matchParentSize().background(c.alert), contentAlignment = Alignment.CenterEnd) {
             Text("Delete", Modifier.padding(end = 16.dp), color = c.onBlue, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         }
         Box(

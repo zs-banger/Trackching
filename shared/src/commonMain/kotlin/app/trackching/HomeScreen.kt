@@ -117,13 +117,11 @@ private fun TotalBalance(total: Long, onOpen: () -> Unit) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text("TOTAL BALANCE", color = c.onOrange, style = StickerText)
-                Text(
-                    shown(formatAmount(total, if (total < 0) AmountKind.Expense else AmountKind.Transfer)),
+                AmountText(
+                    total,
+                    if (total < 0) AmountKind.Expense else AmountKind.Transfer,
                     color = c.onOrange,
                     fontSize = 36.sp,
-                    fontFamily = TrackchingTheme.fonts.condensed,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
                 )
             }
             Text("›", color = c.onOrange, fontSize = 36.sp, fontWeight = FontWeight.Bold)
@@ -142,16 +140,9 @@ private fun RunningEvent(event: EventRow, type: String, ends: String, onClick: (
     ) {
         Column(Modifier.weight(1f)) {
             Text(event.name, color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("$type · $ends", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text("$type · $ends", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Text(
-            shown(formatAmount(event.spent, AmountKind.Expense)),
-            color = c.expense,
-            fontSize = 20.sp,
-            fontFamily = TrackchingTheme.fonts.condensed,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
-        )
+        AmountText(event.spent, AmountKind.Expense, color = c.expense, fontSize = 20.sp)
     }
 }
 
@@ -176,13 +167,6 @@ private fun MonthTotal(label: String, centavos: Long, kind: AmountKind, color: a
     val c = TrackchingTheme.colors
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label.uppercase(), color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-        Text(
-            shown(formatAmount(centavos, kind)),
-            color = color,
-            fontSize = 22.sp,
-            fontFamily = TrackchingTheme.fonts.condensed,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 1,
-        )
+        AmountText(centavos, kind, color = color, fontSize = 22.sp)
     }
 }

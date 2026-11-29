@@ -174,10 +174,11 @@ internal fun TxnRow(row: History, onClick: () -> Unit, onDelete: ((Long) -> Bool
     val c = TrackchingTheme.colors
     val zone = remember { TimeZone.currentSystemDefault() }
     val adjustment = row.kind == ADJUSTMENT
-    val amountText = if (adjustment) {
-        (if (row.centavos < 0) "− " else "+ ") + formatAmount(row.centavos, AmountKind.Transfer)
-    } else {
-        formatAmount(row.centavos, kindOf(row.kind))
+    // An adjustment shows its own sign: − when it took money out, + when it added some.
+    val amountKind = when {
+        !adjustment -> kindOf(row.kind)
+        row.centavos < 0 -> AmountKind.Expense
+        else -> AmountKind.Income
     }
     val amountColor = if (adjustment) c.ink2 else when (kindOf(row.kind)) {
         AmountKind.Expense -> c.expense
@@ -200,7 +201,7 @@ internal fun TxnRow(row: History, onClick: () -> Unit, onDelete: ((Long) -> Bool
                     Text(rowDetails(row, zone, row.fee?.let { shown(formatAmount(it, AmountKind.Transfer)) }), color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Text(shown(amountText), color = amountColor, fontSize = 20.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            AmountText(row.centavos, amountKind, color = amountColor, fontSize = 20.sp)
         }
     }
 }

@@ -26,7 +26,7 @@ import org.jetbrains.compose.resources.painterResource
 import trackching.shared.generated.resources.Res
 import trackching.shared.generated.resources.ic_backspace
 
-private val KeyHeight = 46.dp
+private val KeyHeight = 48.dp // P5-2: Android's smallest comfortable tap target
 private val Gap = 6.dp
 
 private val DigitRows = listOf(
