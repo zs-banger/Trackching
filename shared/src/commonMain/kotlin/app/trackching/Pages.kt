@@ -41,6 +41,9 @@ sealed interface Page {
     /** One IOU and its payments (P3-7). `from` is where Back returns to, for its label. */
     data class IouDetail(val id: Long, val from: String) : Page
 
+    /** P4-16: one credit account's page. `from` is where Back returns to ("IOUs" or "Accounts"). */
+    data class CreditAccount(val id: Long, val from: String) : Page
+
     /** Settings, opened from the gear in the header. */
     data object Settings : Page
 }

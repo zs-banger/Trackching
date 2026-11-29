@@ -48,6 +48,7 @@ fun AccountsScreen(
     ledger: Ledger,
     onBack: () -> Unit,
     onOpenAccount: (Balances) -> Unit,
+    onOpenCredit: (Long) -> Unit = {}, // P4-16
 ) {
     val c = TrackchingTheme.colors
     val zone = remember { TimeZone.currentSystemDefault() }
@@ -115,7 +116,11 @@ fun AccountsScreen(
         if (credit.isNotEmpty()) {
             BoxedSection("Credit") {
                 credit.forEach { card ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable(onClickLabel = "Open") { onOpenCredit(card.id) }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         Box(Modifier.size(12.dp).background(Color(card.color)))
                         Text(card.name, Modifier.weight(1f), color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Text(

@@ -1,6 +1,7 @@
 package app.trackching
 
 import app.cash.sqldelight.coroutines.asFlow
+import app.trackching.db.PaymentsTo
 import app.cash.sqldelight.coroutines.mapToList
 import app.trackching.db.Active
 import app.trackching.db.Balances
@@ -187,6 +188,28 @@ class Ledger(private val db: TrackchingDatabase) {
     /** Credit accounts with what's owed, due day and minimum (P3-12). */
     fun creditAccounts(): Flow<List<CreditAccounts>> =
         db.accountQueries.creditAccounts().asFlow().mapToList(Dispatchers.Default)
+
+    /** P4-16: one credit account, or null once it's archived. */
+    fun creditAccount(id: Long): Flow<CreditAccounts?> = creditAccounts().map { all -> all.firstOrNull { it.id == id } }
+
+    /** P4-16: interest on the card's plans still to come. */
+    fun waitingInterest(cardId: Long): Flow<Long> =
+        db.creditQueries.waitingInterest(cardId).asFlow().mapToOneOrNull(Dispatchers.Default).map { it ?: 0L }
+
+    /** P4-16: bill payments into the card, newest first. */
+    fun paymentsTo(cardId: Long): Flow<List<PaymentsTo>> =
+        db.creditQueries.paymentsTo(cardId).asFlow().mapToList(Dispatchers.Default)
+
+    /** P4-16: the pencil. Same rules as a new credit account, and the name can't be another account's. */
+    fun updateCreditAccount(id: Long, name: String, color: Long, dueDay: Int?, minimumCentavos: Long?) {
+        val clean = name.trim()
+        require(clean.isNotEmpty()) { "An account needs a name" }
+        require(isCredit(id)) { "Only a credit account is edited here" }
+        require(db.accountQueries.nameTakenByOther(clean, id).executeAsOne() == 0L) { "An account called $clean already exists" }
+        require(dueDay == null || dueDay in 1..31) { "The due day is a day of the month, 1 to 31" }
+        require(minimumCentavos == null || minimumCentavos >= 0) { "The minimum due can't be below zero" }
+        db.accountQueries.updateCredit(clean, color, dueDay?.toLong(), minimumCentavos, id)
+    }
 
     fun movements(): Flow<List<Movements>> =
         db.txnQueries.movements().asFlow().mapToList(Dispatchers.Default)
