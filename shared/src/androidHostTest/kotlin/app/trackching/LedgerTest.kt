@@ -203,6 +203,65 @@ class LedgerTest {
         assertEquals(-20_000L, ledger.balance(cash()))
     }
 
+    // P4-21: a fee on a transfer
+
+    private fun gcash() = ledger.addAccount("GCash", AccountType.EWallet, AccountColors[1], 0)
+
+    @Test
+    fun aTransferFeeIsSpendingFromTheSameAccount() {
+        val gcash = gcash()
+        val id = ledger.logTransfer(100_000, cash(), gcash, 10, fee = 1_000)
+        assertEquals(-101_000L, ledger.balance(cash()))
+        assertEquals(100_000L, ledger.balance(gcash))
+        val fee = ledger.feeOf(id)!!
+        assertEquals("EXPENSE", fee.kind)
+        assertEquals(ledger.transferFeeCategory(), fee.category_id)
+        assertEquals(FeeOfTransfer, ledger.linkedTo(fee.id))
+        assertEquals(1_000L, db.txnQueries.history().executeAsList().single { it.id == id }.fee)
+    }
+
+    @Test
+    fun editingATransferChangesOrRemovesItsFee() {
+        val gcash = gcash()
+        val id = ledger.logTransfer(100_000, cash(), gcash, 10, fee = 1_000)
+        ledger.update(ledger.get(id)!!.copy(occurred_at = 99), fee = 1_500)
+        assertEquals(1_500L, ledger.feeOf(id)!!.centavos)
+        assertEquals(99L, ledger.feeOf(id)!!.occurred_at)
+        ledger.update(ledger.get(id)!!, fee = 0)
+        assertEquals(null, ledger.feeOf(id))
+        assertEquals(-100_000L, ledger.balance(cash()))
+        ledger.update(ledger.get(id)!!, fee = 500)
+        assertEquals(500L, ledger.feeOf(id)!!.centavos)
+    }
+
+    @Test
+    fun deletingATransferTakesItsFeeAndUndoBringsBoth() {
+        val gcash = gcash()
+        val id = ledger.logTransfer(100_000, cash(), gcash, 10, fee = 1_000)
+        val deleted = ledger.delete(id)!!
+        assertEquals(0L, ledger.balance(cash()))
+        ledger.restore(deleted)
+        assertEquals(-101_000L, ledger.balance(cash()))
+        assertEquals(1_000L, ledger.feeOf(id)!!.centavos)
+    }
+
+    @Test
+    fun undoOfANewTransferTakesItsFee() {
+        val gcash = gcash()
+        val id = ledger.logTransfer(100_000, cash(), gcash, 10, fee = 1_000)
+        ledger.undo(id)
+        assertEquals(0L, ledger.balance(cash()))
+    }
+
+    @Test
+    fun aFeeSurvivesBackupAndRestore() {
+        val gcash = gcash()
+        val id = ledger.logTransfer(100_000, cash(), gcash, 10, fee = 1_000)
+        val file = ledger.backupFile(d(3, 1))
+        ledger.restore(openBackup(encodeBackup(file)).let { (it as Opened.Ok).file })
+        assertEquals(1_000L, ledger.feeOf(id)!!.centavos)
+    }
+
     @Test
     fun deleteThenRestoreIsExact() {
         val id = ledger.logExpense(12_000, category("Meals"), cash(), 1_234)

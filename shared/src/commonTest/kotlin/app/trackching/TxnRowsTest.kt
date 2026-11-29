@@ -19,7 +19,7 @@ class TxnRowsTest {
         to: String? = null,
         kind: String = "EXPENSE",
         id: Long = 1,
-    ) = History(id, kind, 100, noon10, category, "GCash", to, 1, null, main, event, note, 0)
+    ) = History(id, kind, 100, noon10, category, "GCash", to, 1, null, main, event, note, 0, null)
 
     @Test
     fun aSubShowsUnderItsMain() = assertEquals("Food & Beverages > Meals", rowTitle(row()))
@@ -32,6 +32,12 @@ class TxnRowsTest {
         assertEquals("Transfer", rowTitle(row(category = null, main = null, kind = "TRANSFER", to = "BPI")))
         assertEquals("Balance adjustment", rowTitle(row(category = null, main = null, kind = ADJUSTMENT)))
     }
+
+    @Test
+    fun aTransferShowsItsFee() = assertEquals(
+        "GCash → BPI · ₱ 10.00 fee · 12:10 PM",
+        rowDetails(row(category = null, main = null, kind = "TRANSFER", to = "BPI"), TimeZone.UTC, "₱ 10.00"),
+    )
 
     @Test
     fun detailsLeaveOutWhatsEmpty() {

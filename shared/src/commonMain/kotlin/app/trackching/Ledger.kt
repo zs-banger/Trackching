@@ -99,11 +99,57 @@ class Ledger(private val db: TrackchingDatabase) {
     fun logIncome(centavos: Long, categoryId: Long, accountId: Long, occurredAt: Long, eventId: Long? = null, note: String = ""): Long =
         insert("INCOME", centavos, accountId, null, categoryId, occurredAt, eventId, note)
 
-    /** Moves money between two of your own accounts. No category. */
-    fun logTransfer(centavos: Long, fromId: Long, toId: Long, occurredAt: Long, note: String = ""): Long {
+    /**
+     * Moves money between two of your own accounts. No category.
+     * P4-21: a [fee] is saved as spending under Fees & Charges › Transfer fee, from the same account.
+     */
+    fun logTransfer(centavos: Long, fromId: Long, toId: Long, occurredAt: Long, note: String = "", fee: Long = 0): Long {
         require(fromId != toId) { "From and To must be different accounts" }
-        return insert("TRANSFER", centavos, fromId, toId, null, occurredAt, note = note)
+        require(fee >= 0) { "A fee can't be below zero" }
+        return db.transactionWithResult {
+            val id = insert("TRANSFER", centavos, fromId, toId, null, occurredAt, note = note)
+            if (fee > 0) addFee(id, fee, fromId, occurredAt)
+            id
+        }
     }
+
+    private fun addFee(transferId: Long, fee: Long, fromId: Long, occurredAt: Long) {
+        val feeId = insert("EXPENSE", fee, fromId, null, transferFeeCategory(), occurredAt)
+        db.txnQueries.linkFee(transferId, feeId)
+    }
+
+    /** P4-21: Fees & Charges › Transfer fee. Made if it's not there. */
+    fun transferFeeCategory(): Long = subcategory("EXPENSE", "Fees & Charges", "Transfer fee", 0xFF8A6D5C)
+
+    /** P4-21: a transfer's fee, or null when it has none. */
+    fun feeOf(transferId: Long): Txn? = db.txnQueries.feeOf(transferId).executeAsOneOrNull()
+
+    /**
+     * P4-21: gives a transfer this [fee] (0 removes it). The fee follows the transfer's account and time.
+     * Called after the transfer itself is saved.
+     */
+    private fun syncFee(transfer: Txn, fee: Long?) {
+        val current = feeOf(transfer.id)
+        val wanted = fee ?: current?.centavos ?: 0L
+        require(wanted >= 0) { "A fee can't be below zero" }
+        if (transfer.kind != "TRANSFER" || wanted == 0L) {
+            if (current != null) {
+                db.txnQueries.unlinkFee(transfer.id)
+                db.txnQueries.delete(current.id)
+            }
+            return
+        }
+        if (current == null) {
+            addFee(transfer.id, wanted, transfer.account_id, transfer.occurred_at)
+        } else {
+            db.txnQueries.update(
+                "EXPENSE", wanted, transfer.account_id, null, current.category_id, transfer.occurred_at, current.note, current.id,
+            )
+        }
+    }
+
+    /** P4-21: fees of transfers deleted this session, so Undo brings them back too. */
+    private val deletedFees = mutableMapOf<Long, Txn>()
 
     private fun insert(
         kind: String,
@@ -136,6 +182,10 @@ class Ledger(private val db: TrackchingDatabase) {
             require(db.creditQueries.countPaidOfPlan(plan.id).executeAsOne() == 0L) { "A payment of this plan is already paid" }
             db.creditQueries.deletePaymentsOfPlan(plan.id)
             db.creditQueries.deletePlan(plan.id)
+        }
+        feeOf(txnId)?.let { fee -> // P4-21: a transfer's fee goes with it
+            db.txnQueries.unlinkFee(txnId)
+            db.txnQueries.delete(fee.id)
         }
         db.txnQueries.delete(txnId)
         if (repeatId != null && db.txnQueries.countForRepeat(repeatId).executeAsOne() == 0L) {
@@ -226,14 +276,18 @@ class Ledger(private val db: TrackchingDatabase) {
      * IOU spending changes with its IOU, and a card plan's transactions with the plan.
      */
     fun linkedTo(txnId: Long): String? {
+        if (db.txnQueries.transferOfFee(txnId).executeAsOneOrNull() != null) return FeeOfTransfer
         db.iouQueries.iouOfSpend(txnId).executeAsOneOrNull()?.let { return linkedToIou(it) }
         db.creditQueries.planOfTxn(txnId).executeAsOneOrNull()?.let { return linkedToPlan(it.name, it.account) }
         db.creditQueries.paymentOfTxn(txnId).executeAsList().firstOrNull()?.let { return linkedToPlan(it.name, it.account) }
         return null
     }
 
-    /** Saves changes to an existing transaction. Same rules as logging a new one. */
-    fun update(txn: Txn) {
+    /**
+     * Saves changes to an existing transaction. Same rules as logging a new one.
+     * P4-21: [fee] sets a transfer's fee (0 removes it); null keeps it, moved to the transfer's account and time.
+     */
+    fun update(txn: Txn, fee: Long? = null) = db.transaction {
         linkedTo(txn.id)?.let { throw IllegalArgumentException(it) }
         require(txn.centavos > 0) { "An amount must be more than ₱0.00" }
         if (txn.kind == "TRANSFER") {
@@ -247,19 +301,31 @@ class Ledger(private val db: TrackchingDatabase) {
             txn.kind, txn.centavos, txn.account_id, txn.to_account_id,
             txn.category_id, txn.occurred_at, cleanNote(txn.note), txn.id,
         )
+        syncFee(txn, fee)
     }
 
     /** Deletes a transaction and hands back the whole row, so Undo can restore it exactly. */
     fun delete(id: Long): Txn? = db.transactionWithResult {
         linkedTo(id)?.let { throw IllegalArgumentException(it) }
         val row = db.txnQueries.byId(id).executeAsOneOrNull()
-        if (row != null) db.txnQueries.delete(id)
+        if (row != null) {
+            feeOf(id)?.let { fee -> // P4-21: a transfer's fee goes with it
+                db.txnQueries.unlinkFee(id)
+                db.txnQueries.delete(fee.id)
+                deletedFees[id] = fee
+            }
+            db.txnQueries.delete(id)
+        }
         row
     }
 
-    /** Puts a deleted transaction back, with its original id. */
-    fun restore(txn: Txn) {
+    /** Puts a deleted transaction back, with its original id, and its fee if it had one. */
+    fun restore(txn: Txn) = db.transaction {
         db.txnQueries.restore(txn)
+        deletedFees.remove(txn.id)?.let { fee ->
+            db.txnQueries.restore(fee)
+            db.txnQueries.linkFee(txn.id, fee.id)
+        }
     }
 
     /** Creates an account and returns its id. Names are unique, ignoring case. */
@@ -1165,6 +1231,7 @@ class Ledger(private val db: TrackchingDatabase) {
     fun eraseAll() {
         db.transaction {
             db.iouQueries.eraseAll() // first: an IOU points at its transaction
+            db.txnQueries.eraseFees() // and a transfer fee at both of its transactions
             db.creditQueries.eraseAll() // and a card plan at its account
             db.txnQueries.eraseAll()
             db.repeatRuleQueries.eraseAll()
@@ -1218,6 +1285,7 @@ class Ledger(private val db: TrackchingDatabase) {
         cardPayments = db.creditQueries.backupInstallments().executeAsList().map {
             CardPaymentBackup(it.id, it.plan_id, it.n, it.due_on, it.centavos, it.interest_centavos, it.interest_txn_id, it.paid_txn_id)
         },
+        transferFees = db.txnQueries.backupFees().executeAsList().map { FeeBackup(it.transfer_id, it.fee_txn_id) },
     )
 
     /** Replaces everything with the backup. All or nothing: if any row fails, the old data stays. */
@@ -1269,6 +1337,7 @@ class Ledger(private val db: TrackchingDatabase) {
                     Credit_installment(it.id, it.planId, it.n, it.dueOn, it.centavos, it.interestCentavos, it.interestTxnId, it.paidTxnId),
                 )
             }
+            file.transferFees.forEach { db.txnQueries.linkFee(it.transferId, it.feeTxnId) }
             file.settings.forEach { (key, value) -> db.settingQueries.put(key, value) }
 
             db.settingQueries.put("setup_done", "true") // a restored phone never shows setup again
