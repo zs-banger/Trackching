@@ -39,8 +39,8 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         // P5-5: the one place the version lives. Each release: versionCode + 1 (Android only installs a higher
         // number over a lower one), versionName as MAJOR.MINOR.PATCH, a CHANGELOG entry, and a matching vX.Y.Z tag.
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
     }
     packaging {
         resources {
@@ -64,9 +64,10 @@ android {
             versionNameSuffix = "-dev"
         }
         release {
-            // P5-4: R8 removes unused code and resources, so the APK is smaller and harder to pick apart.
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // 1.0.1: R8 shrinking is off. With it on (P5-4), the 1.0.0 release crashed on launch.
+            // Turn it back on only with the keep rule the crash log points to, after testing the release APK on a phone.
+            isMinifyEnabled = false
+            isShrinkResources = false
             signingConfig = if (hasReleaseKey) {
                 signingConfigs.getByName("release")
             } else {
