@@ -26,8 +26,9 @@ SELECT COUNT(*) FROM category;
 
 -- Categories you can log against (ones with no subcategories),
 -- most used first; ties keep the default order.
+-- color: the main's, so a subcategory's square matches its main (P4-10).
 mostUsed:
-SELECT c.id, c.name, c.color, p.name AS parent_name, COUNT(t.id) AS uses
+SELECT c.id, c.name, COALESCE(p.color, c.color) AS color, p.name AS parent_name, COUNT(t.id) AS uses
 FROM category c
 LEFT JOIN category p ON p.id = c.parent_id
 LEFT JOIN txn t ON t.category_id = c.id

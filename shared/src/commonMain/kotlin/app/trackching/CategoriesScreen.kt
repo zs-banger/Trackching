@@ -118,14 +118,14 @@ fun CategoriesScreen(ledger: Ledger, onLog: () -> Unit) {
         }
         itemsIndexed(groups, key = { _, g -> g.main.id }) { i, group ->
             Box(Modifier.fillMaxWidth().background(c.band2)) {
-                CategoryLine(group.main, group.total, onClick = { deleting = group }, bold = true, size = 17.sp, percent = percents[i])
+                CategoryLine(group.main, group.total, onClick = { deleting = group }, bold = true, size = 17.sp, percent = percents[i], mainColor = group.main.color)
             }
             // Money logged on a main *before* it got subcategories: show it, so the subs add up.
             if (group.subs.isNotEmpty() && group.main.total != 0L) {
-                CategoryLine(group.main, group.main.total, onClick = { deleting = group }, indent = true, nameOverride = "${group.main.name} (directly)")
+                CategoryLine(group.main, group.main.total, onClick = { deleting = group }, indent = true, nameOverride = "${group.main.name} (directly)", mainColor = group.main.color)
             }
             group.subs.forEach { sub ->
-                CategoryLine(sub, sub.total, onClick = { deletingSub = sub }, indent = true)
+                CategoryLine(sub, sub.total, onClick = { deletingSub = sub }, indent = true, mainColor = group.main.color)
             }
         }
     }
@@ -146,7 +146,8 @@ private fun CategoryLine(
     indent: Boolean = false,
     size: TextUnit = 15.sp,
     nameOverride: String? = null,
-    percent: Int? = null
+    percent: Int? = null,
+    mainColor: Long = row.color, // P4-10: a sub's square takes its main's color
 ) {
     val c = TrackchingTheme.colors
     Column {
@@ -163,8 +164,7 @@ private fun CategoryLine(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(Modifier.size(12.dp).background(Color(row.color)))
-            Text(row.icon, fontSize = size)
+            LetterSquare(row.name, Color(mainColor), size = if (bold) 28.dp else 24.dp)
             Text(
                 nameOverride ?: row.name,
                 Modifier.weight(1f),
