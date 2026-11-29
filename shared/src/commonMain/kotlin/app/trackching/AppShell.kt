@@ -192,6 +192,20 @@ private fun MainShell(
             if (result == SnackbarResult.ActionPerformed) onUndo()
         }
     }
+    // P4-9: a swipe in Transactions. Linked ones stay, with the Edit sheet's message; the row springs back.
+    fun swipeDelete(id: Long): Boolean {
+        ledger.linkedTo(id)?.let { why ->
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showSnackbar(why)
+            }
+            return false
+        }
+        val deleted = ledger.delete(id) ?: return false
+        showUndo("Deleted") { ledger.restore(deleted) }
+        return true
+    }
+
     CompositionLocalProvider(LocalAmountsHidden provides hidden) {
         Scaffold(
             topBar = {
@@ -317,6 +331,7 @@ private fun MainShell(
 
                         Tab.Transactions -> TransactionsScreen(
                             ledger,
+                            onDelete = ::swipeDelete,
                             onOpen = { id ->
                                 snackbar.currentSnackbarData?.dismiss()
                                 editing = ledger.get(id)
@@ -375,6 +390,7 @@ private fun MainShell(
                     )
                     is Page.AccountHistory -> TransactionsScreen(
                         ledger,
+                        onDelete = ::swipeDelete,
                         onOpen = { id ->
                             snackbar.currentSnackbarData?.dismiss()
                             editing = ledger.get(id)
@@ -390,6 +406,7 @@ private fun MainShell(
                     )
                     is Page.PeriodHistory -> TransactionsScreen(
                         ledger,
+                        onDelete = ::swipeDelete,
                         onOpen = { id ->
                             snackbar.currentSnackbarData?.dismiss()
                             editing = ledger.get(id)
@@ -413,6 +430,7 @@ private fun MainShell(
                     )
                     is Page.EventHistory -> TransactionsScreen(
                         ledger,
+                        onDelete = ::swipeDelete,
                         onOpen = { id ->
                             snackbar.currentSnackbarData?.dismiss()
                             editing = ledger.get(id)

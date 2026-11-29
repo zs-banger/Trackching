@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +47,8 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
                        startTab: TypeTab = TypeTab.All,
                        backTo: String = "Accounts",
                        event: Long? = null,
-                       title: String? = null,) {
+                       title: String? = null,
+                       onDelete: ((txnId: Long) -> Boolean)? = null,) {
     val c = TrackchingTheme.colors
     val loaded by remember(ledger) { ledger.history() }.collectAsState(initial = null)
     val allRows = loaded ?: return // still loading: draw nothing for that split second
@@ -113,7 +115,9 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
                     days.forEach { day ->
                         DayHeader(dayLabel(day.date, today), day.net)
                         day.items.forEach { row ->
-                            TxnRow(row, onClick = { onOpen(row.id) })
+                            key(row.id) { // a swiped row's slide never carries over to the next one
+                                TxnRow(row, onClick = { onOpen(row.id) }, onDelete = onDelete)
+                            }
                         }
                     }
                     if (more > 0) {
@@ -154,7 +158,7 @@ private fun DayHeader(label: String, net: Long) {
  * "GCash · Workday · Lunch with Ana · 12:10 PM". Home's Today uses it too.
  */
 @Composable
-internal fun TxnRow(row: History, onClick: () -> Unit) {
+internal fun TxnRow(row: History, onClick: () -> Unit, onDelete: ((Long) -> Boolean)? = null) {
     val c = TrackchingTheme.colors
     val zone = remember { TimeZone.currentSystemDefault() }
     val adjustment = row.kind == ADJUSTMENT
@@ -168,20 +172,23 @@ internal fun TxnRow(row: History, onClick: () -> Unit) {
         AmountKind.Income -> c.income
         AmountKind.Transfer -> c.ink2
     }
-    Row(
-        Modifier.fillMaxWidth()
-            .clickable(enabled = !adjustment, onClick = onClick)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(rowTitle(row), color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(8.dp).background(Color(row.account_color), CircleShape))
-                Text(rowDetails(row, zone), color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // P4-9: swipe left to delete. Adjustments can't be opened, so they can't be swiped either.
+    SwipeToDelete(onDelete = if (adjustment || onDelete == null) null else { { onDelete(row.id) } }) {
+        Row(
+            Modifier.fillMaxWidth()
+                .clickable(enabled = !adjustment, onClick = onClick)
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(rowTitle(row), color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(8.dp).background(Color(row.account_color), CircleShape))
+                    Text(rowDetails(row, zone), color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
+            Text(shown(amountText), color = amountColor, fontSize = 20.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold, maxLines = 1)
         }
-        Text(shown(amountText), color = amountColor, fontSize = 20.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold, maxLines = 1)
     }
 }
