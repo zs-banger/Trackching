@@ -79,7 +79,7 @@ fun SetupScreen(ledger: Ledger, onDone: () -> Unit, onRestored: () -> Unit) {
                     Text("Start with one account. You can add GCash, banks and more later.", color = c.ink2)
                     AccountFields(form.account, allowCredit = false)
                     TextButton(onClick = { openFile() }) {
-                        Text("I have a backup. Restore it", color = c.blue, fontWeight = FontWeight.Bold)
+                        Text("I have a backup. Restore it", color = c.blueInk, fontWeight = FontWeight.Bold)
                     }
                 }
                 2 -> {
