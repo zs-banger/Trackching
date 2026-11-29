@@ -1424,6 +1424,13 @@ class Ledger(private val db: TrackchingDatabase) {
         db.settingQueries.put("last_backup", today.toString())
     }
 
+    /** P5-1: the app lock. Off until you turn it on. */
+    fun appLockOn(): Boolean = db.settingQueries.get("app_lock").executeAsOneOrNull() == "true"
+
+    fun setAppLock(on: Boolean) {
+        db.settingQueries.put("app_lock", on.toString())
+    }
+
     /** A Reminders switch (P3-11). Off until you turn it on. */
     fun reminderOn(switch: ReminderSwitch): Boolean = db.settingQueries.get(switch.key).executeAsOneOrNull() == "true"
 
