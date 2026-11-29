@@ -48,7 +48,8 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
                        backTo: String = "Accounts",
                        event: Long? = null,
                        title: String? = null,
-                       onDelete: ((txnId: Long) -> Boolean)? = null,) {
+                       onDelete: ((txnId: Long) -> Boolean)? = null,
+                       header: (@Composable () -> Unit)? = null,) {
     val c = TrackchingTheme.colors
     val loaded by remember(ledger) { ledger.history() }.collectAsState(initial = null)
     val allRows = loaded ?: return // still loading: draw nothing for that split second
@@ -79,7 +80,17 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
     val days = remember(visible) { groupByDay(visible, zone) }
 
     if (rows.isEmpty()) {
-        EmptyScreen("No transactions yet. Log what you spent or earned today.", "Log a transaction", onLog)
+        if (header == null) {
+            EmptyScreen("No transactions yet. Log what you spent or earned today.", "Log a transaction", onLog)
+        } else { // P4-22: an account's page keeps its back link and card with nothing logged yet
+            Column(Modifier.fillMaxSize()) {
+                if (onBack != null) BackLink(backTo, onBack)
+                header()
+                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    EmptyState("No transactions yet. Log what you spent or earned today.", "Log a transaction", onLog, centered = true)
+                }
+            }
+        }
         return
     }
 
@@ -89,6 +100,7 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
     ) {
         if (onBack != null) item { BackLink(backTo, onBack) }
         if (title != null) item { StickerTitle(title) }
+        if (header != null) item { header() }
         // P4-7: the type tabs come first, under the title.
         item {
             SegmentedTabs(

@@ -33,6 +33,11 @@ class AccountForm(
 
     val isCredit: Boolean get() = type == AccountType.Credit
 
+    /** P4-22: banks and e-wallets can earn daily interest. */
+    val interest = InterestForm()
+    val earnsInterest: Boolean get() = type == AccountType.Bank || type == AccountType.EWallet
+    val interestRate: Long? get() = if (earnsInterest) interest.rateThousandths else null
+
     /** What's saved as the starting balance. For credit you type what's already owed, so it's saved below zero. */
     val startingCentavos: Long?
         get() {
@@ -59,6 +64,7 @@ class AccountForm(
                     "Already owed can't be below zero"
                 isCredit && dueDay.isNotBlank() && dueDayNumber == null -> "The due day is a day of the month, 1 to 31"
                 isCredit && minimum.isNotBlank() && minimumCentavos == null -> "The minimum due must be a number, like 500.00"
+                earnsInterest && interest.error != null -> interest.error
                 else -> null
             }
         }
