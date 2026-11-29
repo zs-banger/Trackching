@@ -9,12 +9,12 @@ class BackupTest {
     private val today = LocalDate(2026, 11, 10)
 
     @Test fun fileName() = assertEquals("trackching-backup-2026-11-10.json", backupFileName(today))
-    @Test fun never() = assertEquals(LastBackup("Never. Back up once you've added a few things", false), lastBackupOf(null, today))
-    @Test fun today() = assertEquals(LastBackup("2026-11-10 · today", false), lastBackupOf(today, today))
-    @Test fun yesterday() = assertEquals("2026-11-09 · yesterday", lastBackupOf(LocalDate(2026, 11, 9), today).text)
+    @Test fun never() = assertEquals(LastBackup("No backup yet. Back up once you've added a few things", false), lastBackupOf(null, today))
+    @Test fun today() = assertEquals(LastBackup("Last backup Nov 10 · today", false), lastBackupOf(today, today))
+    @Test fun yesterday() = assertEquals("Last backup Nov 9 · yesterday", lastBackupOf(LocalDate(2026, 11, 9), today).text)
     @Test fun day29IsFine() = assertFalse(lastBackupOf(LocalDate(2026, 10, 12), today).overdue)
     @Test fun day30IsOverdue() = assertEquals(
-        LastBackup("2026-10-11 · 30 days ago. Time for a new one", true),
+        LastBackup("Last backup Oct 11 · 30 days ago. Time for a new one", true),
         lastBackupOf(LocalDate(2026, 10, 11), today),
     )
 
