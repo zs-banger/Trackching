@@ -184,4 +184,16 @@ class MigrationTest {
         TrackchingDatabase.Schema.migrate(driver, 1, TrackchingDatabase.Schema.version)
         assertEquals(emptyList(), TrackchingDatabase(driver).creditQueries.allCardPayments().executeAsList())
     }
+
+    @Test
+    fun oldTransactionsAndRepeatsHaveNoNote() {
+        val driver = openCopyOfVersion1()
+        addOneExpense(driver)
+        TrackchingDatabase.Schema.migrate(driver, 1, TrackchingDatabase.Schema.version)
+
+        val db = TrackchingDatabase(driver)
+        assertEquals("", db.txnQueries.byId(1).executeAsOne().note)
+        Ledger(db).addRepeat(RepeatRule(1, RepeatUnit.MONTH, LocalDate(2026, 1, 31)), "EXPENSE", 50_000, 1, null, null)
+        assertEquals("", db.repeatRuleQueries.allRules().executeAsList().single().note)
+    }
 }
