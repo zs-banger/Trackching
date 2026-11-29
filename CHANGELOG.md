@@ -3,6 +3,11 @@
 Every version of Trackching, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [1.0.1] - 2026-11-30
+
+### Fixed
+- The app no longer closes right away when it opens. Code shrinking, new in 1.0.0, is turned off.
+
 ## [1.0.0] - 2026-11-30
 
 The first release. Everything stays on your phone: no account, no internet, no ads.
