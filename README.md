@@ -30,9 +30,30 @@ Built with Kotlin Multiplatform, Compose Multiplatform and (soon) SQLDelight.
 | **Trackching** | `app.trackching` | Your real money. Updates keep your data. | `./gradlew :androidApp:installRelease` on your own computer |
 | **Trackching Dev** | `app.trackching.dev` | Testing. Uninstall it whenever you like. | ▶ Run in Android Studio, or the `trackching-dev-apk` from CI |
 
-Use only the **Trackching** you build yourself for real data. Until real release signing (P5-4), it's
-signed with your computer's debug key, and CI makes a new debug key on every run, so CI's
-`trackching-release-apk` can't update the app on your phone.
+Use only **Trackching** for real data. It's signed with the release key, on your computer and on CI,
+so CI's `trackching-release-apk` and the one you build yourself both update the app on your phone.
+
+### The release key
+
+Every version of Trackching must be signed with the **same key**, or Android refuses to update it.
+Lose the key and the only way forward is uninstalling, which deletes your data. So:
+
+- Keep `trackching-release.jks` and its passwords in your password manager, plus one more copy off this computer.
+- Never commit them. `.gitignore` blocks `*.jks` and `keystore.properties`.
+- On your computer, `keystore.properties` (next to `settings.gradle.kts`) points to the key:
+
+  ```properties
+  storeFile=C:/Users/you/keys/trackching-release.jks
+  storePassword=...
+  keyAlias=trackching
+  keyPassword=...
+  ```
+- On GitHub, the same four live in **Settings → Secrets and variables → Actions**: `TRACKCHING_KEYSTORE_BASE64`
+  (the `.jks` file as base64), `TRACKCHING_KEYSTORE_PASSWORD`, `TRACKCHING_KEY_ALIAS` and `TRACKCHING_KEY_PASSWORD`.
+
+Without a key (like a pull request from a fork), the release APK is signed with the debug key and the build says so.
+
+**Moving from the debug key (once):** back up in Trackching, uninstall it, install the new release APK and restore the backup.
 
 ### Changing a table
 

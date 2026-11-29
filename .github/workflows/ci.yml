@@ -16,12 +16,27 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4   # 3. set up Gradle + caching
-      - run: ./gradlew build               # 4. build, run tests, lint
-      - uses: actions/upload-artifact@v4   # 5. dev APK: "Trackching Dev", safe to test with
+      - name: Release key                  # 4. P5-4: unpack the release key from the secrets, if there is one
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TRACKCHING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+            echo "TRACKCHING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "Signing the release APK with the release key."
+          else
+            echo "No release key secret: the release APK is signed with the debug key."
+          fi
+      - run: ./gradlew build               # 5. build, run tests, lint
+        env:
+          TRACKCHING_KEYSTORE_PASSWORD: ${{ secrets.TRACKCHING_KEYSTORE_PASSWORD }}
+          TRACKCHING_KEY_ALIAS: ${{ secrets.TRACKCHING_KEY_ALIAS }}
+          TRACKCHING_KEY_PASSWORD: ${{ secrets.TRACKCHING_KEY_PASSWORD }}
+      - uses: actions/upload-artifact@v4   # 6. dev APK: "Trackching Dev", safe to test with
         with:
           name: trackching-dev-apk
           path: androidApp/build/outputs/apk/debug/*.apk
-      - uses: actions/upload-artifact@v4   # 6. release APK: proves it builds (see README)
+      - uses: actions/upload-artifact@v4   # 7. release APK: the one you install (see README)
         with:
           name: trackching-release-apk
           path: androidApp/build/outputs/apk/release/*.apk

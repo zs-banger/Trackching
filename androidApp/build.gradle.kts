@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -20,6 +21,14 @@ dependencies {
     debugImplementation(libs.compose.uiTooling)
 }
 
+// P5-4: the release key. On your computer it comes from keystore.properties (never committed);
+// on CI from the TRACKCHING_* secrets. Without either (a fork's PR), release falls back to the debug key.
+val keyFile = rootProject.file("keystore.properties")
+val keyProps = Properties().apply { if (keyFile.exists()) keyFile.inputStream().use { load(it) } }
+fun releaseSecret(name: String, env: String): String? = keyProps.getProperty(name) ?: System.getenv(env)
+val releaseStore = releaseSecret("storeFile", "TRACKCHING_KEYSTORE_PATH")
+val hasReleaseKey = releaseStore != null
+
 android {
     namespace = "app.trackching"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -36,6 +45,16 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                storeFile = file(releaseStore!!)
+                storePassword = releaseSecret("storePassword", "TRACKCHING_KEYSTORE_PASSWORD")
+                keyAlias = releaseSecret("keyAlias", "TRACKCHING_KEY_ALIAS")
+                keyPassword = releaseSecret("keyPassword", "TRACKCHING_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         debug {
             // A separate app next to the everyday one: own icon, own database.
@@ -43,9 +62,15 @@ android {
             versionNameSuffix = "-dev"
         }
         release {
-            isMinifyEnabled = false
-            // Until P5-4 sets up a real release key. Fine for your own phone, never for the Play Store.
-            signingConfig = signingConfigs.getByName("debug")
+            // P5-4: R8 removes unused code and resources, so the APK is smaller and harder to pick apart.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = if (hasReleaseKey) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.lifecycle("No release key found: the release APK is signed with the debug key.")
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
