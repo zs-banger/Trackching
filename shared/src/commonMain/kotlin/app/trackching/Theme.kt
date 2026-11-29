@@ -11,7 +11,7 @@ import androidx.compose.runtime.remember
 
 /** Follows the phone's light/dark setting and hands out Trackching's colors. */
 @Composable
-fun TrackchingTheme(choice: ThemeChoice = ThemeChoice.System, content: @Composable () -> Unit) {
+fun TrackchingTheme(choice: ThemeChoice = ThemeChoice.Dark, content: @Composable () -> Unit) {
     val dark = when (choice) {
         ThemeChoice.System -> isSystemInDarkTheme()
         ThemeChoice.Light -> false
