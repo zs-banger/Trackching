@@ -338,6 +338,23 @@ class Ledger(private val db: TrackchingDatabase) {
         }
     }
 
+    /** P4-14: renames a category. Same rules as adding one: a name, and not taken next to it. */
+    fun renameCategory(id: Long, name: String) {
+        val clean = name.trim()
+        require(clean.isNotEmpty()) { "A category needs a name" }
+        db.transaction {
+            val current = db.categoryQueries.categoryById(id).executeAsOne()
+            if (clean == current.name) return@transaction
+            // Changing only the case keeps its own name, so don't count itself as taken.
+            if (!clean.equals(current.name, ignoreCase = true)) {
+                require(db.categoryQueries.nameTaken(current.kind, current.parent_id, clean).executeAsOne() == 0L) {
+                    "$clean already exists there"
+                }
+            }
+            db.categoryQueries.rename(clean, id)
+        }
+    }
+
     /** Every category of `kind` with its own total in [from, until). Re-sent when anything changes. */
     fun monthTotals(kind: String, from: Long, until: Long): Flow<List<MonthTotals>> =
         db.categoryQueries.monthTotals(from, until, kind).asFlow().mapToList(Dispatchers.Default)
