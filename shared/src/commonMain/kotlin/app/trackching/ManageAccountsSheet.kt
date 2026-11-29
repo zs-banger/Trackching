@@ -42,9 +42,12 @@ import app.trackching.db.ManageList
 
 private val RowHeight = 56.dp
 
-/** Reorder (drag ≡), archive and restore accounts. */
+/**
+ * Reorder (drag ≡), adjust, archive and restore accounts.
+ * `onAdjust` gets an account's id; credit accounts don't offer it (what's owed is changed by paying).
+ */
 @Composable
-fun ManageAccountsSheet(ledger: Ledger, onDismiss: () -> Unit) {
+fun ManageAccountsSheet(ledger: Ledger, onDismiss: () -> Unit, onAdjust: ((Long) -> Unit)? = null) {
     val c = TrackchingTheme.colors
     val all by remember(ledger) { ledger.manageList() }.collectAsState(initial = emptyList())
     val active = all.filter { it.archived == 0L }
@@ -60,6 +63,7 @@ fun ManageAccountsSheet(ledger: Ledger, onDismiss: () -> Unit) {
             ReorderableAccounts(
                 accounts = active,
                 canArchive = active.size > 1,
+                onAdjust = onAdjust,
                 onReorder = { ids -> ledger.reorder(ids) },
                 onArchive = { id ->
                     // P3-10: an account that holds someone's money stays until it's handed back.
@@ -87,6 +91,7 @@ fun ManageAccountsSheet(ledger: Ledger, onDismiss: () -> Unit) {
 private fun ReorderableAccounts(
     accounts: List<ManageList>,
     canArchive: Boolean,
+    onAdjust: ((Long) -> Unit)?,
     onReorder: (List<Long>) -> Unit,
     onArchive: (Long) -> Unit,
 ) {
@@ -143,6 +148,11 @@ private fun ReorderableAccounts(
                         }
                     },
                 ) {
+                    if (onAdjust != null && account.type != AccountType.Credit.dbName) {
+                        TextButton(onClick = { onAdjust(account.id) }) {
+                            Text("Adjust", color = c.orangeInk, fontWeight = FontWeight.Bold)
+                        }
+                    }
                     if (canArchive) {
                         TextButton(onClick = { onArchive(account.id) }) {
                             Text("Archive", color = c.expense, fontWeight = FontWeight.Bold)
