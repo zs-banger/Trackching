@@ -1,0 +1,24 @@
+# Changelog
+
+Every version of Trackching, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and versions follow [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
+
+## [1.0.0] - 2026-11-30
+
+The first release. Everything stays on your phone: no account, no internet, no ads.
+
+### Added
+- **Transactions:** log expenses, income and transfers with a keypad, a category, an account, an optional event and a note. Edit, delete with Undo, or swipe left to delete.
+- **Accounts:** cash, bank, e-wallet and credit accounts with live balances, net worth, money held for others, balance over time, reorder and archive.
+- **Categories:** main categories and subcategories, most used first, with each one's share of your spending.
+- **Events:** one-time, repeating and occasional events, with their spending by category and period.
+- **Flow summary and reports:** this week, this month and other periods, Income vs expenses by month, quarter and year, and type tabs (All, Expenses, Income, Transfers).
+- **IOUs:** money you owe, money owed to you and money you're holding, with payments, installments, due dates and a page per person.
+- **Credit:** a page for each card, purchases in installments, loans, bill payments and the minimum due.
+- **Repeats and check-in:** repeating transactions that wait for your OK on their due date.
+- **Transfer fees and daily interest:** a fee saved with its transfer, and daily interest on a bank or e-wallet account, with the 20% tax.
+- **Reminders (Android):** IOU, repeat and monthly backup reminders.
+- **Backup:** back up and restore to a file you keep in Google Drive or Files, and export to CSV.
+- **Privacy and security:** hide amounts with one tap, and an app lock using your fingerprint, face or screen lock.
+- **Settings:** Dark, Light or System theme, the first day of the week, and Erase all data.
+- **Accessibility:** TalkBack labels, amounts read in words, 48 dp tap targets, text that fits at the largest font size, and readable contrast in both themes.

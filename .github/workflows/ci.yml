@@ -30,7 +30,7 @@ jobs:
       - run: ./gradlew build               # 5. build, run tests, lint
         env:
           TRACKCHING_KEYSTORE_PASSWORD: ${{ secrets.TRACKCHING_KEYSTORE_PASSWORD }}
-          TRACKCHING_KEY_ALIAS: ${{ secrets.TRACKCHING_KEY_ALIAS }}
+          TRACKCHING_KEY_ALIAS: trackching # not a secret: as one, GitHub hid the word "trackching" all over the logs
           TRACKCHING_KEY_PASSWORD: ${{ secrets.TRACKCHING_KEY_PASSWORD }}
       - uses: actions/upload-artifact@v4   # 6. dev APK: "Trackching Dev", safe to test with
         with:
