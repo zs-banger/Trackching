@@ -4,7 +4,12 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -68,7 +73,11 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
         if (event != null) f // IOU payments are never tagged to an event
         else iouMovesIn(moves, range, account).let { f.copy(debtPayments = it.debtPayments, handedBack = it.handedBack) }
     }
-    val days = remember(inPeriod, tab) { groupByDay(rowsFor(tab, inPeriod), zone) }
+    val tabRows = remember(inPeriod, tab) { rowsFor(tab, inPeriod) }
+    // P4-7: 20 at first; SEE MORE adds 20. Back to 20 when the tab or the period changes.
+    var showing by remember(tab, range) { mutableStateOf(HistoryPage) }
+    val (visible, more) = firstRows(tabRows, showing)
+    val days = remember(visible) { groupByDay(visible, zone) }
 
     if (rows.isEmpty()) {
         EmptyScreen("No transactions yet. Log what you spent or earned today.", "Log a transaction", onLog)
@@ -94,17 +103,7 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
         }
         if (onBack != null) item { BackLink(backTo, onBack) }
         if (title != null) item { StickerTitle(title) }
-        item {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (fixed == null) {
-                    PeriodChips(period, onSelect = { period = it })
-                } else {
-                    Text(fixed.title.uppercase(), color = c.ink2, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                }
-                FlowCard(flow, running, onPickTab = { tab = it })
-                if (onOpenReports != null) ReportsCard(onOpenReports)
-            }
-        }
+        // P4-7: the type tabs come first, under the title.
         item {
             SegmentedTabs(
                 options = TypeTab.entries,
@@ -114,50 +113,68 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
-        if (days.isEmpty()) {
-            item {
-                Text(
-                    "Nothing here for ${fixed?.title ?: period.label.lowercase()}.",
-                    Modifier.padding(16.dp),
-                    color = c.ink2,
-                    fontSize = 15.sp,
-                )
-            }
-        }
-        days.forEach { day ->
-            stickyHeader(key = day.date.toString()) {
-                DayHeader(dayLabel(day.date, today), day.net)
-            }
-            items(day.items, key = { it.id }) { row ->
-                TxnRow(row, onClick = { onOpen(row.id) })
+        item {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                FlowCard(flow, running, onPickTab = { tab = it }) {
+                    if (fixed == null) {
+                        PeriodChips(period, onSelect = { period = it })
+                    } else {
+                        Text(fixed.title.uppercase(), color = c.ink2, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (onOpenReports != null) ReportsCard(onOpenReports)
+                BoxedSection("History") {
+                    if (days.isEmpty()) {
+                        Text("Nothing here for ${fixed?.title ?: period.label.lowercase()}.", color = c.ink2, fontSize = 15.sp)
+                    }
+                    days.forEach { day ->
+                        DayHeader(dayLabel(day.date, today), day.net)
+                        day.items.forEach { row ->
+                            TxnRow(row, onClick = { onOpen(row.id) })
+                        }
+                    }
+                    if (more > 0) {
+                        OffsetBlock(Modifier.fillMaxWidth().clickable(role = Role.Button) { showing += HistoryPage }) {
+                            Text(
+                                "SEE MORE ($more more)",
+                                Modifier.padding(12.dp),
+                                color = c.onOrange,
+                                fontSize = 18.sp,
+                                fontFamily = TrackchingTheme.fonts.condensed,
+                                fontWeight = FontWeight.ExtraBold,
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
+/** A day inside the History box: "TODAY" and the day's net. */
 @Composable
 private fun DayHeader(label: String, net: Long) {
     val c = TrackchingTheme.colors
     Row(
-        Modifier.fillMaxWidth().background(c.band2).padding(start = 12.dp, end = 16.dp, top = 16.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().padding(top = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom,
     ) {
-        Tag(label)
+        Text(label.uppercase(), color = c.ink2, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         val kind = if (net < 0) AmountKind.Expense else if (net > 0) AmountKind.Income else AmountKind.Transfer
         Text(shown(formatAmount(net, kind)), color = c.ink2, fontSize = 15.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
     }
 }
 
+/**
+ * One transaction (P4-7): "Food & Beverages > Meals", then the account's color dot and
+ * "GCash · Workday · Lunch with Ana · 12:10 PM". Home's Today uses it too.
+ */
 @Composable
 internal fun TxnRow(row: History, onClick: () -> Unit) {
     val c = TrackchingTheme.colors
+    val zone = remember { TimeZone.currentSystemDefault() }
     val adjustment = row.kind == ADJUSTMENT
-    val title = when {
-        adjustment -> "Balance adjustment"
-        else -> row.category_name ?: "Transfer"
-    }
-    val subtitle = if (row.to_account_name != null) "${row.account_name} → ${row.to_account_name}" else row.account_name
     val amountText = if (adjustment) {
         (if (row.centavos < 0) "− " else "+ ") + formatAmount(row.centavos, AmountKind.Transfer)
     } else {
@@ -171,14 +188,16 @@ internal fun TxnRow(row: History, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .clickable(enabled = !adjustment, onClick = onClick)
-            .background(c.band)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(rowTitle(row), color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(8.dp).background(Color(row.account_color), CircleShape))
+                Text(rowDetails(row, zone), color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         Text(shown(amountText), color = amountColor, fontSize = 20.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold, maxLines = 1)
     }

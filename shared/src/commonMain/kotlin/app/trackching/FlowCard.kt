@@ -33,69 +33,71 @@ fun PeriodChips(selected: Period, onSelect: (Period) -> Unit, modifier: Modifier
 }
 
 /**
- * The Flow summary: count and Net, Income and Expenses tiles, then Savings rate and Adjustments.
- * Tapping a tile picks the matching tab under it.
+ * The Flow summary, in a box (P4-7): count and Net, Income and Expenses tiles, then Savings rate and Adjustments.
+ * Tapping a tile picks the matching tab. `top` goes first inside the box, like Transactions' period chips.
  */
 @Composable
-fun FlowCard(flow: Flow, running: Boolean, onPickTab: (TypeTab) -> Unit, modifier: Modifier = Modifier, onOpenAll: (() -> Unit)? = null,) {
+fun FlowCard(
+    flow: Flow,
+    running: Boolean,
+    onPickTab: (TypeTab) -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenAll: (() -> Unit)? = null,
+    top: @Composable () -> Unit = {},
+) {
     val c = TrackchingTheme.colors
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Tag("Flow", second = "summary")
-        Column(
-            Modifier.fillMaxWidth().background(c.band).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            // N transactions · Net
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                Text(
-                    "${flow.count} ${if (flow.count == 1) "transaction" else "transactions"}" + if (onOpenAll != null) " ›" else "",
-                    Modifier.weight(1f).then(if (onOpenAll != null) Modifier.clickable(onClick = onOpenAll) else Modifier),
-                    color = c.ink2,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("NET", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text(
-                        shown(formatAmount(flow.net, kindOfNet(flow.net))),
-                        color = colorOfNet(flow.net),
-                        fontSize = 26.sp,
-                        fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                    )
-                }
-            }
-
-            // Income and Expenses tiles
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FlowTile("Income", flow.income, AmountKind.Income, c.income, Modifier.weight(1f)) { onPickTab(TypeTab.Income) }
-                FlowTile("Expenses", flow.expenses, AmountKind.Expense, c.expense, Modifier.weight(1f)) { onPickTab(TypeTab.Expenses) }
-            }
-
-            // Savings rate and Adjustments
-            val rate = savingsRate(flow)
-            FlowLine(
-                "Savings rate" + if (running && rate != null) " so far" else "",
-                rate?.let { "$it%" } ?: "—",
+    BoxedSection("Flow", modifier, second = "summary") {
+        top()
+        // N transactions · Net
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            Text(
+                "${flow.count} ${if (flow.count == 1) "transaction" else "transactions"}" + if (onOpenAll != null) " ›" else "",
+                Modifier.weight(1f).then(if (onOpenAll != null) Modifier.clickable(onClick = onOpenAll) else Modifier),
+                color = c.ink2,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
             )
-            if (flow.adjustments != 0L) {
-                FlowLine(
-                    "Adjustments",
-                    shown((if (flow.adjustments < 0) "− " else "+ ") + formatAmount(flow.adjustments, AmountKind.Transfer)),
-                )
-            }
-
-            // P3-9: IOU money leaving, shown but never counted in Net.
-            if (flow.debtPayments != 0L) FlowLine("Debt payments", shown("− " + formatAmount(flow.debtPayments, AmountKind.Transfer)))
-            if (flow.handedBack != 0L) FlowLine("Handed back", shown("− " + formatAmount(flow.handedBack, AmountKind.Transfer)))
-
-            if (flow.others > 0) {
+            Column(horizontalAlignment = Alignment.End) {
+                Text("NET", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "The other ${flow.others}, like transfers, are in History but don't change Net.",
-                    color = c.ink2,
-                    fontSize = 13.sp,
+                    shown(formatAmount(flow.net, kindOfNet(flow.net))),
+                    color = colorOfNet(flow.net),
+                    fontSize = 26.sp,
+                    fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
                 )
             }
+        }
+
+        // Income and Expenses tiles
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            FlowTile("Income", flow.income, AmountKind.Income, c.income, Modifier.weight(1f)) { onPickTab(TypeTab.Income) }
+            FlowTile("Expenses", flow.expenses, AmountKind.Expense, c.expense, Modifier.weight(1f)) { onPickTab(TypeTab.Expenses) }
+        }
+
+        // Savings rate and Adjustments
+        val rate = savingsRate(flow)
+        FlowLine(
+            "Savings rate" + if (running && rate != null) " so far" else "",
+            rate?.let { "$it%" } ?: "—",
+        )
+        if (flow.adjustments != 0L) {
+            FlowLine(
+                "Adjustments",
+                shown((if (flow.adjustments < 0) "− " else "+ ") + formatAmount(flow.adjustments, AmountKind.Transfer)),
+            )
+        }
+
+        // P3-9: IOU money leaving, shown but never counted in Net.
+        if (flow.debtPayments != 0L) FlowLine("Debt payments", shown("− " + formatAmount(flow.debtPayments, AmountKind.Transfer)))
+        if (flow.handedBack != 0L) FlowLine("Handed back", shown("− " + formatAmount(flow.handedBack, AmountKind.Transfer)))
+
+        if (flow.others > 0) {
+            Text(
+                "The other ${flow.others}, like transfers, are in History but don't change Net.",
+                color = c.ink2,
+                fontSize = 13.sp,
+            )
         }
     }
 }

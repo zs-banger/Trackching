@@ -48,7 +48,7 @@ class EventDetailTest {
 
     @Test
     fun onlyTaggedRowsCount() {
-        val rows = (1L..4L).map { History(it, "EXPENSE", 100, 0, null, "Cash", null, 1, null) }
+        val rows = (1L..4L).map { History(it, "EXPENSE", 100, 0, null, "Cash", null, 1, null, null, null, "", 0) }
         assertEquals(listOf(2L, 4L), rowsOfEvent(rows, setOf(2L, 4L)).map { it.id })
     }
 
