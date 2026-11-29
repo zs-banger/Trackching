@@ -45,7 +45,8 @@ fun effectOn(accountId: Long, move: Movements): Long = when {
  */
 fun balanceSeries(accountId: Long, balanceNow: Long, moves: List<Movements>, months: List<MonthPoint>): List<Long> =
     months.map { month ->
-        balanceNow - moves.filter { it.occurred_at >= month.end }.sumOf { effectOn(accountId, it) }
+        // P5-3: one pass with no filtered copy, since this runs for each account and month over every transaction.
+        balanceNow - moves.sumOf { if (it.occurred_at >= month.end) effectOn(accountId, it) else 0L }
     }
 
 /** Adds several accounts' series together, month by month. */
