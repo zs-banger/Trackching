@@ -148,6 +148,25 @@ fun BoxedSection(
     }
 }
 
+/** The letter on a category's square: its first letter or digit, capitalized. "?" if there's none. */
+fun categoryLetter(name: String): String =
+    name.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "?"
+
+/** A category's colored square with its first letter (P4-10). Pass the main's color for a subcategory. */
+@Composable
+fun LetterSquare(name: String, color: Color, modifier: Modifier = Modifier, size: Dp = 28.dp) {
+    Box(modifier.size(size).background(color), contentAlignment = Alignment.Center) {
+        Text(
+            categoryLetter(name),
+            color = Color.White,
+            fontSize = (size.value * 0.55f).sp,
+            fontFamily = TrackchingTheme.fonts.condensed,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+        )
+    }
+}
+
 /** A solid block with an offset edge, used for big buttons and highlights. */
 @Composable
 fun OffsetBlock(

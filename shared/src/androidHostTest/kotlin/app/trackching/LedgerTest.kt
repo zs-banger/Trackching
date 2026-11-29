@@ -2038,4 +2038,13 @@ class LedgerTest {
         assertEquals("Workday", row.event_name)
         assertEquals("Lunch with Ana", row.note)
     }
+
+    @Test
+    fun aSubcategoryTileTakesItsMainsColor() { // P4-10
+        val all = db.categoryQueries.backupAll().executeAsList()
+        val sub = all.first { it.parent_id != null && it.kind == "EXPENSE" }
+        val main = all.first { it.id == sub.parent_id }
+        val tile = ledger.quickCategories("EXPENSE", 100).first { it.id == sub.id }
+        assertEquals(main.color, tile.color)
+    }
 }
