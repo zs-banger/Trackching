@@ -55,11 +55,57 @@ class UpdatesTest {
     @Test fun readsGithubsReply() {
         val body = """
             {"url":"x","html_url":"https://github.com/zs-banger/Trackching/releases/tag/v1.1.0",
-             "tag_name":"v1.1.0","draft":false,"prerelease":false,"assets":[{"name":"trackching-1.1.0.apk"}]}
+             "tag_name":"v1.1.0","draft":false,"prerelease":false,"body":"### Added\n- Updates",
+             "assets":[{"name":"trackching-1.1.0-mapping.txt","size":900},{"name":"trackching-1.1.0.apk","size":3145728}]}
         """.trimIndent()
         assertEquals(
-            Release("1.1.0", "https://github.com/zs-banger/Trackching/releases/tag/v1.1.0"),
+            Release("1.1.0", "https://github.com/zs-banger/Trackching/releases/tag/v1.1.0", "### Added\n- Updates", 3_145_728),
             parseLatestRelease(body),
+        )
+    }
+
+    @Test fun aReleaseWithoutOurApkHasNoSize() {
+        val body = """{"tag_name":"v1.1.0","html_url":"https://x","assets":[{"name":"app-release.apk","size":5}]}"""
+        assertNull(parseLatestRelease(body)?.apkSize)
+    }
+
+    @Test fun aFieldOfTheWrongShapeIsNull() =
+        assertNull(parseLatestRelease("""{"tag_name":{"a":1},"html_url":"https://x"}"""))
+
+    private val saved = mapOf(
+        "updates_latest" to "1.1.0",
+        "updates_page" to "https://x",
+        "updates_notes" to "### Added",
+        "updates_apk_size" to "3000000",
+    )
+
+    @Test fun homeShowsANewerVersion() =
+        assertEquals(Release("1.1.0", "https://x", "### Added", 3_000_000), updateToShow(saved, "1.0.3"))
+
+    @Test fun homeHidesItOnceInstalled() {
+        assertNull(updateToShow(saved, "1.1.0"))
+        assertNull(updateToShow(saved, "1.2.0"))
+    }
+
+    @Test fun homeHidesItWhenTheSwitchIsOff() = assertNull(updateToShow(saved + ("updates_check" to "false"), "1.0.3"))
+
+    @Test fun homeHidesItWithoutAnApk() = assertNull(updateToShow(saved + ("updates_apk_size" to ""), "1.0.3"))
+
+    @Test fun laterHidesThatVersionButNotTheNext() {
+        assertNull(updateToShow(saved + ("updates_later" to "1.1.0"), "1.0.3"))
+        assertEquals("1.2.0", updateToShow(saved + ("updates_later" to "1.1.0") + ("updates_latest" to "1.2.0"), "1.0.3")?.version)
+    }
+
+    @Test fun downloadSizes() {
+        assertEquals("3.1 MB", downloadSize(3_145_728))
+        assertEquals("15.0 MB", downloadSize(14_960_000))
+        assertEquals("850 KB", downloadSize(850_000))
+    }
+
+    @Test fun notesBecomePlainLines() {
+        assertEquals(
+            listOf(NoteLine("Added", heading = true), NoteLine("• Updates", heading = false), NoteLine("Thanks", heading = false)),
+            noteLines("### Added\n- Updates\n\nThanks\n"),
         )
     }
 
