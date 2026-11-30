@@ -674,6 +674,10 @@ class Ledger(private val db: TrackchingDatabase) {
     fun eventTxnIds(id: Long): Flow<List<Long>> =
         db.txnQueries.idsForEvent(id).asFlow().mapToList(Dispatchers.Default)
 
+    /** P6-1: the transactions in main category [id] or its subcategories. Re-sent when one changes. */
+    fun categoryTxnIds(id: Long): Flow<List<Long>> =
+        db.txnQueries.idsForCategory(id).asFlow().mapToList(Dispatchers.Default)
+
     /** An event's spending per main category, largest first. */
     fun eventSpending(id: Long): Flow<List<EventSpending>> =
         db.txnQueries.eventSpending(id).asFlow().mapToList(Dispatchers.Default)

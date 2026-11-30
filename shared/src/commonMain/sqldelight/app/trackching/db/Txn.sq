@@ -127,6 +127,11 @@ SELECT kind, centavos, account_id, to_account_id, occurred_at FROM txn;
 idsForEvent:
 SELECT id FROM txn WHERE event_id = ?;
 
+-- P6-1: transactions in a main category or any of its subcategories, for the Category filter.
+idsForCategory:
+SELECT t.id FROM txn t JOIN category c ON c.id = t.category_id
+WHERE c.id = :main OR c.parent_id = :main;
+
 -- An event's transactions between two times, for one run (P3-20).
 idsForEventBetween:
 SELECT id FROM txn WHERE event_id = :eventId AND occurred_at >= :from AND occurred_at < :until;
