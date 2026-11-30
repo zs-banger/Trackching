@@ -28,7 +28,7 @@ class MainActivity : FragmentActivity() {
             AppShell(database, version, opening = opening, onOpened = {
                 opening = null
                 intent.removeExtra(OpenExtra)
-            }, devTools = devTools)
+            }, devTools = devTools, onLockedBack = { moveTaskToBack(true) })
         }
     }
 
