@@ -21,7 +21,19 @@ interface ReminderControl {
 
     /** Starts the daily check, or stops it when no switch is on. */
     fun schedule(on: Boolean)
+
+    /** P6-13: whether a notification can show right now: allowed, and not turned off for the app. */
+    fun canPost(): Boolean
+
+    /** P6-13: opens Trackching's notification settings, for when Android won't ask again. */
+    fun openSettings()
 }
+
+/** P6-13: under Reminders, when a switch is on but Android won't show notifications. */
+const val RemindersCantShow = "Notifications are off for Trackching, so these reminders can't show."
+
+/** P6-13: show the warning only when one of these switches is on and notifications can't show. */
+fun remindersBlocked(anyOn: Boolean, canPost: Boolean): Boolean = anyOn && !canPost
 
 @Composable
 expect fun rememberReminderControl(): ReminderControl

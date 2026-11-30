@@ -33,6 +33,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -324,6 +326,9 @@ const val NotificationsOff =
 private fun Reminders(ledger: Ledger, switches: List<ReminderSwitch>, onRefused: () -> Unit) {
     val control = rememberReminderControl()
     val on = remember(ledger) { mutableStateMapOf<ReminderSwitch, Boolean>().apply { ReminderSwitch.entries.forEach { put(it, ledger.reminderOn(it)) } } }
+    // P6-13: read again each time Settings comes back, e.g. from the phone's notification settings.
+    var canPost by remember(control) { mutableStateOf(control.canPost()) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { canPost = control.canPost() }
     switches.forEach { switch ->
         SwitchRow(switch.title, switch.detail, on[switch] == true) { want ->
             if (!want) {
@@ -341,6 +346,15 @@ private fun Reminders(ledger: Ledger, switches: List<ReminderSwitch>, onRefused:
                     }
                 }
             }
+        }
+    }
+    if (remindersBlocked(switches.any { on[it] == true }, canPost)) {
+        val c = TrackchingTheme.colors
+        Text(RemindersCantShow, color = c.orangeInk, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        StickerAction("Turn on", size = StickerSize.Medium) {
+            // Asks again where Android still can. Otherwise (asked twice already, or off in the phone's
+            // settings) only the phone's settings can turn them back on.
+            control.ask { allowed -> if (allowed) canPost = true else control.openSettings() }
         }
     }
 }
