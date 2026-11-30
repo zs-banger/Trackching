@@ -1520,7 +1520,6 @@ class Ledger(private val db: TrackchingDatabase) {
             db.settingQueries.put("updates_later", "")
         }
     }
-    }
 
     /** P5-1: the app lock. Off until you turn it on. */
     fun appLockOn(): Boolean = db.settingQueries.get("app_lock").executeAsOneOrNull() == "true"
