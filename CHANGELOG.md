@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATC
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-30
+
 ### Added
 - Settings › About › Check for updates: once a day, Trackching asks GitHub whether a newer version is out. It's on by default and sends nothing from the app. Turn it off to keep the app fully offline. Check now asks right away.
 - When a new version is out, Home shows an UPDATE box with its size. What's new shows the release notes, and Later hides it until the next version.
