@@ -4,6 +4,10 @@
     <!-- P3-11 reminders (Android 13+ asks the first time a Reminders switch is turned on). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- P6-8 Check for updates: one GET to GitHub's releases API, only while the switch is on.
+         UpdateCheck.android.kt is the only code that uses it. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"

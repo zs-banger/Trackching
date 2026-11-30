@@ -1480,6 +1480,26 @@ class Ledger(private val db: TrackchingDatabase) {
         db.settingQueries.put("last_backup", today.toString())
     }
 
+    /** P6-8: Check for updates. On unless turned off, so updates reach people who never open Settings. */
+    fun updatesOn(): Boolean = db.settingQueries.get("updates_check").executeAsOneOrNull() != "false"
+
+    fun setUpdatesOn(on: Boolean) {
+        db.settingQueries.put("updates_check", on.toString())
+    }
+
+    /** P6-8: when the last good check was, in epoch milliseconds. Null if never. */
+    fun lastUpdateCheck(): Long? = db.settingQueries.get("updates_checked_at").executeAsOneOrNull()?.toLongOrNull()
+
+    /** P6-8: the newest version GitHub had at the last good check, like "1.1.0". Home's UPDATE box (P6-9) reads it. */
+    fun latestVersion(): String? = db.settingQueries.get("updates_latest").executeAsOneOrNull()
+
+    fun setUpdateChecked(at: Long, latest: String) {
+        db.transaction {
+            db.settingQueries.put("updates_checked_at", at.toString())
+            db.settingQueries.put("updates_latest", latest)
+        }
+    }
+
     /** P5-1: the app lock. Off until you turn it on. */
     fun appLockOn(): Boolean = db.settingQueries.get("app_lock").executeAsOneOrNull() == "true"
 

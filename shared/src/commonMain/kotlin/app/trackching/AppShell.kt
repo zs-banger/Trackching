@@ -111,6 +111,15 @@ fun AppShell(
         leftAt = 0L
     }
 
+    // P6-8: at most once a day, only when Check for updates is on, never in the Dev app.
+    // A failed check stays quiet and isn't remembered, so the next open tries again.
+    LaunchedEffect(ledger) {
+        val now = Clock.System.now().toEpochMilliseconds()
+        if (updatesSupported && !devTools && ledger.updatesOn() && updateCheckDue(ledger.lastUpdateCheck(), now)) {
+            checkForUpdate(ledger, version, now)
+        }
+    }
+
     TrackchingTheme(theme) {
         HideFromRecents(setupDone && ledger.appLockOn()) // audit #2: read again after a restore or erase
         if (setupDone) {

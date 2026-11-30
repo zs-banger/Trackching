@@ -40,9 +40,11 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
 
 const val PublicCodeUrl = "https://github.com/zs-banger/Trackching"
 
+@OptIn(ExperimentalTime::class)
 @Composable
 fun SettingsScreen(
     ledger: Ledger,
@@ -178,6 +180,44 @@ fun SettingsScreen(
                 fontWeight = FontWeight.Bold,
             )
             LinkRow("Version", "The version you're running", version, onClick = null)
+            // P6-8: not in the Dev app. It's signed with the debug key, so a release could never install over it.
+            if (updatesSupported && !devTools) {
+                var updatesOn by remember(ledger) { mutableStateOf(ledger.updatesOn()) }
+                var checking by remember { mutableStateOf(false) }
+                var found by remember { mutableStateOf<UpdateResult?>(null) }
+                SwitchRow("Check for updates", UpdatesDetail, updatesOn) { want ->
+                    updatesOn = want
+                    ledger.setUpdatesOn(want)
+                    if (!want) found = null
+                }
+                // Off means no network at all, so Check now goes away too.
+                if (updatesOn) {
+                    val newer = found as? UpdateResult.Newer
+                    val checkNow: () -> Unit = {
+                        checking = true
+                        scope.launch {
+                            found = checkForUpdate(ledger, version, Clock.System.now().toEpochMilliseconds())
+                            checking = false
+                        }
+                    }
+                    // Until Download is built (P6-10), the new version's GitHub page has the APK.
+                    val openRelease: () -> Unit = { newer?.let { uri.openUri(it.release.pageUrl) } }
+                    LinkRow(
+                        "Check now",
+                        found?.let(::updateMessage) ?: "Ask GitHub for the latest version",
+                        when {
+                            checking -> "Checking…"
+                            newer != null -> "GitHub ›"
+                            else -> "Check ›"
+                        },
+                        onClick = when {
+                            checking -> null
+                            newer != null -> openRelease
+                            else -> checkNow
+                        },
+                    )
+                }
+            }
             LinkRow("Public code", "Anyone can read how Trackching works", "GitHub ›") { uri.openUri(PublicCodeUrl) }
         }
 

@@ -13,6 +13,10 @@ A web app version is planned to be developed in the future for iPhones.
 **Updates:** download and open the new release's APK the same way. It installs over the old one and keeps your data.
 To be told about new versions, add `https://github.com/zs-banger/Trackching` to [Obtainium](https://github.com/ImranR98/Obtainium).
 
+**Going online:** Trackching goes online only to check GitHub for a new version, once a day. It sends nothing from the app:
+no account, no device ID, none of your data. GitHub sees your IP address, like any website you open.
+To keep the app fully offline, turn off **Settings › About › Check for updates**.
+
 What's in each version: [CHANGELOG.md](CHANGELOG.md).
 
 ## About this project
@@ -34,12 +38,13 @@ Simulate a small team project, with planned stories, PR reviews and CI, where I 
 
 Built with Kotlin Multiplatform, Compose Multiplatform and SQLDelight.
 
-## Two apps on one phone
+## Three apps on one phone
 
 | App | Application ID | Use it for | Install it with |
 | --- | --- | --- | --- |
 | **Trackching** | `app.trackching` | Your real money. Updates keep your data. | `./gradlew :androidApp:installRelease` on your own computer |
 | **Trackching Dev** | `app.trackching.dev` | Testing. Uninstall it whenever you like. | ▶ Run in Android Studio, or the `trackching-dev-apk` from CI |
+| **Trackching QA** | `app.trackching.qa` | Testing a shrunk build, like the release, before tagging one. | Build Variant `qa`, then ▶ Run |
 
 Use only **Trackching** for real data. It's signed with the release key, on your computer and on CI,
 so CI's `trackching-release-apk` and the one you build yourself both update the app on your phone.
