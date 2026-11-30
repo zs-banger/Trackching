@@ -56,6 +56,7 @@ fun MonthReviewScreen(
     val loadedIous by remember(ledger) { ledger.reviewIous() }.collectAsState(initial = null)
     val earnedIds by remember(ledger) { ledger.interestEarnedTxnIds() }.collectAsState(initial = emptyList())
     val paidIds by remember(ledger) { ledger.interestPaidTxnIds() }.collectAsState(initial = emptyList())
+    val iouInterest by remember(ledger) { ledger.iouInterestParts() }.collectAsState(initial = emptyList())
     val rows = loaded ?: return
     val (ious, payments) = loadedIous ?: return
 
@@ -68,8 +69,9 @@ fun MonthReviewScreen(
     var back by rememberSaveable { mutableStateOf(1) } // months before this one; 1 = last month
     val month = thisMonth.minus(back, DateTimeUnit.MONTH)
     val running = back == 0
-    val review = remember(rows, month, earnedIds, paidIds) {
-        monthReview(rows, month, zone, earnedIds.toSet(), paidIds.toSet())
+    val review = remember(rows, month) { monthReview(rows, month, zone) }
+    val interest = remember(rows, earnedIds, paidIds, iouInterest, month) {
+        interestIn(interestEntries(rows, earnedIds.toSet(), paidIds.toSet(), iouInterest), month, zone)
     }
     val iouPart = remember(ious, payments, month) { iouMonth(ious, payments, month, zone) }
     val title = monthTitle(month)
@@ -123,7 +125,7 @@ fun MonthReviewScreen(
                     vsExpenses = vsMonthBefore(review, AmountKind.Expense),
                 )
                 WhereItWent(review)
-                Highlights(review, zone)
+                Highlights(review, interest, zone)
             } else {
                 Text("No income or spending logged in $title.", color = c.ink2, fontSize = 15.sp)
             }
@@ -149,12 +151,12 @@ private fun WhereItWent(review: MonthReview) {
 
 /** The biggest expense, the busiest day, and interest when there was any. */
 @Composable
-private fun Highlights(review: MonthReview, zone: TimeZone) {
+private fun Highlights(review: MonthReview, interest: InterestSum, zone: TimeZone) {
     BoxedSection("Highlights") {
         review.biggest?.let { ReviewLine("Biggest expense", it.centavos, AmountKind.Expense, detail = biggestLabel(it, zone)) }
         review.busiest?.let { ReviewTextLine("Busiest day", busiestLabel(it)) }
-        if (review.interestEarned > 0) ReviewLine("Interest earned", review.interestEarned, AmountKind.Income)
-        if (review.interestPaid > 0) ReviewLine("Interest paid", review.interestPaid, AmountKind.Expense)
+        if (interest.earned > 0) ReviewLine("Interest earned", interest.earned, AmountKind.Income)
+        if (interest.paid > 0) ReviewLine("Interest paid", interest.paid, AmountKind.Expense)
     }
 }
 

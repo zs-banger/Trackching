@@ -387,6 +387,44 @@ class LedgerTest {
         assertEquals("Transfer fee", db.categoryQueries.categoryById(again).executeAsOne().name)
     }
 
+    // P6-11: Interest record
+
+    @Test
+    fun renamedSavingsInterestStillGetsTheDailyInterest() { // audit #1
+        val mari = mari()
+        val savings = ledger.savingsInterestCategory()
+        ledger.renameCategory(savings, "MariBank interest")
+        ledger.setInterest(mari, 3250, taxed = true, today = d(11, 1), zone = utcZone)
+        val saved = ledger.creditInterest(d(11, 2), utcZone)
+        assertEquals(savings, categoryOf(saved.txnIds.single()))
+        assertEquals("MariBank interest", db.categoryQueries.categoryById(savings).executeAsOne().name)
+        assertEquals(1, ledger.mainCategories("INCOME").count { it.name == "Interest" }) // no second copy
+    }
+
+    @Test
+    fun theInterestRecordFindsRenamedCategories() = runBlocking {
+        val mari = mari()
+        ledger.setInterest(mari, 3250, taxed = true, today = d(11, 1), zone = utcZone)
+        val earned = ledger.creditInterest(d(11, 2), utcZone).txnIds.single()
+        val bpi = card()
+        val paid = ledger.addCharge(bpi, ChargeKind.Interest, 35_000, 1)
+        val main = db.categoryQueries.categoryById(ledger.savingsInterestCategory()).executeAsOne().parent_id!!
+        ledger.renameCategory(main, "Earnings")
+        ledger.renameCategory(ledger.chargeCategory(ChargeKind.Interest), "Card interest")
+        assertEquals(listOf(earned), ledger.interestEarnedTxnIds().first())
+        assertEquals(listOf(paid), ledger.interestPaidTxnIds().first())
+    }
+
+    @Test
+    fun theInterestPartOfAnIouPaymentIsInTheRecord() = runBlocking {
+        val id = iou(IouKind.OWE, interest = Interest.Flat(5_000))
+        ledger.recordPayment(id, 20_000, 5_000, cash(), 1)
+        val part = ledger.iouInterestParts().first().single()
+        assertEquals(5_000, part.centavos)
+        assertEquals(IouKind.OWE, part.kind)
+        assertEquals(1L, part.occurredAt)
+    }
+
     @Test
     fun restoringAnArchivedBankDoesntBackPayInterest() { // audit #2
         val mari = mari()

@@ -17,7 +17,7 @@ data class BusiestDay(val date: LocalDate, val count: Int)
 
 /**
  * Everything Month in review shows about the transactions of one month.
- * `before` is the whole month before, for the change. `interestEarned` and `interestPaid` are 0 when there was none.
+ * `before` is the whole month before, for the change. Interest comes from `interestIn()` (P6-11).
  */
 data class MonthReview(
     val month: LocalDate,
@@ -26,8 +26,6 @@ data class MonthReview(
     val top: List<TopCategory>,
     val biggest: History?,
     val busiest: BusiestDay?,
-    val interestEarned: Long,
-    val interestPaid: Long,
 ) {
     /** Nothing earned or spent. Transfers alone don't count. */
     val empty: Boolean get() = flow.count == 0
@@ -55,17 +53,9 @@ fun monthBucket(first: LocalDate, zone: TimeZone, running: Boolean): Bucket {
 }
 
 /**
- * The numbers for Month in review, from the history rows. [month] is any day in the month.
- * [interestEarnedIds] and [interestPaidIds] are the transactions under Income › Interest and
- * Fees & Charges › Interest. Pure, so it's easy to test.
+ * The numbers for Month in review, from the history rows. [month] is any day in the month. Pure, so it's easy to test.
  */
-fun monthReview(
-    rows: List<History>,
-    month: LocalDate,
-    zone: TimeZone,
-    interestEarnedIds: Set<Long> = emptySet(),
-    interestPaidIds: Set<Long> = emptySet(),
-): MonthReview {
+fun monthReview(rows: List<History>, month: LocalDate, zone: TimeZone): MonthReview {
     val first = firstOfMonth(month)
     val inMonth = inRange(rows, monthMillis(first, zone))
     val flow = flowOf(inMonth)
@@ -95,8 +85,6 @@ fun monthReview(
         top = top,
         biggest = biggest,
         busiest = busiest,
-        interestEarned = inMonth.filter { it.kind == "INCOME" && it.id in interestEarnedIds }.sumOf { it.centavos },
-        interestPaid = expenses.filter { it.id in interestPaidIds }.sumOf { it.centavos },
     )
 }
 

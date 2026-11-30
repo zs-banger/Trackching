@@ -41,6 +41,9 @@ sealed interface Page {
     /** Every IOU with a due date, soonest first, opened from the IOUs tab. */
     data object DueSoon : Page
 
+    /** P6-11: interest earned and paid, from the IOUs Reports sheet. */
+    data object InterestRecord : Page
+
     /** One IOU and its payments (P3-7). `from` is where Back returns to, for its label. */
     data class IouDetail(val id: Long, val from: String) : Page
 

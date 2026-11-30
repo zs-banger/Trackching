@@ -43,11 +43,17 @@ fun ReportsSheet(
 }
 
 /**
- * REPORTS from the chart icon on IOUs (v59): Due soon, with the overdue count, and Month in review (P6-2).
- * Interest record joins it in P6-11.
+ * REPORTS from the chart icon on IOUs (v59): Due soon, with the overdue count,
+ * Month in review (P6-2) and Interest record (P6-11).
  */
 @Composable
-fun IouReportsSheet(overdue: Int, onDueSoon: () -> Unit, onMonthReview: () -> Unit, onDismiss: () -> Unit) {
+fun IouReportsSheet(
+    overdue: Int,
+    onDueSoon: () -> Unit,
+    onMonthReview: () -> Unit,
+    onInterestRecord: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     TrackchingSheet(title = "Reports", onDismiss = onDismiss) { _ ->
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -60,6 +66,7 @@ fun IouReportsSheet(overdue: Int, onDueSoon: () -> Unit, onMonthReview: () -> Un
                 onClick = onDueSoon,
             )
             ReportCard(MonthReviewTitle, MonthReviewSubtitle, onClick = onMonthReview)
+            ReportCard("Interest record", "Interest earned and paid, month by month", onClick = onInterestRecord)
         }
     }
 }
