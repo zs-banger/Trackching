@@ -1692,6 +1692,51 @@ class Ledger(private val db: TrackchingDatabase) {
         )
     }
 
+    /**
+     * P6-6, P6-7: the HEADS UP lines for [today], without the ones you dismissed, ranked and grouped.
+     * Dismissed lines that no longer apply are forgotten here, so the setting never grows. Call it off the main thread.
+     */
+    fun headsUp(today: LocalDate, zone: TimeZone, hidden: Boolean = amountsHidden()): List<Insight> = db.transactionWithResult {
+        val input = insightInput(today, zone).copy(hidden = hidden)
+        val lines = insightLines(input, today)
+        val saved = db.settingQueries.get(DismissedSetting).executeAsOneOrNull()
+        val dismissed = pruneDismissed(parseDismissed(saved), lines.map { it.key }.toSet(), today)
+        if (saved != null && dismissedText(dismissed) != saved) db.settingQueries.put(DismissedSetting, dismissedText(dismissed))
+        ranked(lines.filterNot { isDismissed(it, dismissed, today) }, input.hidden)
+    }
+
+    /** Every setting, re-sent when any changes. Home re-works Heads up after a dismiss, a backup or HIDE ₱. */
+    fun allSettings(): Flow<Map<String, String>> =
+        db.settingQueries.backupAll().asFlow().mapToList(Dispatchers.Default).map { rows -> rows.associate { it.key to it.value_ } }
+
+    /** P6-7: the lines you've dismissed, and the day of each. */
+    fun dismissedInsights(): Map<String, LocalDate> = parseDismissed(db.settingQueries.get(DismissedSetting).executeAsOneOrNull())
+
+    /** P6-7: × or long-press. Hides [line] (each of its lines, if it's grouped) and counts the dismiss. */
+    fun dismissInsight(line: Insight, today: LocalDate) {
+        db.transaction {
+            db.settingQueries.put(DismissedSetting, dismissedText(dismissedInsights() + line.keys.map { it to today }))
+            countInsight(line.rule, Counted.Dismissed)
+        }
+    }
+
+    /** P6-7: Undo on the snackbar. Shows [line] again and takes the dismiss back off its count. */
+    fun undoDismissInsight(line: Insight) {
+        db.transaction {
+            db.settingQueries.put(DismissedSetting, dismissedText(dismissedInsights() - line.keys.toSet()))
+            countInsight(line.rule, Counted.Dismissed, by = -1)
+        }
+    }
+
+    /** P6-7: one more shown, tapped or dismissed for [rule]. Nothing reads these in v1.1; they're for tuning. */
+    fun countInsight(rule: InsightRule, what: Counted, by: Long = 1) {
+        val key = CountSettingPrefix + rule.id
+        db.settingQueries.put(key, countsText(parseCounts(db.settingQueries.get(key).executeAsOneOrNull()).plus(what, by)))
+    }
+
+    /** P6-7: [rule]'s counts so far. */
+    fun insightCounts(rule: InsightRule): InsightCounts = parseCounts(db.settingQueries.get(CountSettingPrefix + rule.id).executeAsOneOrNull())
+
     fun reminders(today: LocalDate): List<Reminder> = db.transactionWithResult {
         val checked = db.settingQueries.get("reminders_checked").executeAsOneOrNull()?.let(LocalDate::parse)
         val days = reminderDays(checked, today)

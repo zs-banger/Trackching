@@ -15,6 +15,8 @@ and versions follow [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATC
 - Interest record, in the IOUs Reports sheet: interest earned and paid this year and all time, then month by month. Tap a month to see each one and where it came from (the bank, the card or the person).
 - A screen for each category: tap one on Categories to see what you spent (or earned) on it in a period, with the change against last month, its subcategories with a donut, and the last 6 months as bars with the average. Tap a subcategory or a bar to see those transactions. Edit is now the ✎ on that screen.
 - Category groups: each main expense category is Variable, Fixed or Non-monthly, so you can see how much of your spending you can change. Categories shows each group with its total and share of all spending. Pick the group when you add or edit a category. Your existing categories start as Variable, and new installs put Bills & Utilities under Fixed.
+- HEADS UP on Home: the few things that need you most right now, worked out on your phone. Something overdue or due today, an account below zero or about to run low, a category or your spending well above (or below) usual, an amount that looks like a typo, last month's summary, things waiting in the check-in, and a backup reminder. Tap a line to open it. With more than 3, See all lists every one by how urgent it is. With nothing to say, the box stays hidden.
+- Dismiss a heads-up with its × or a long-press, with Undo. Something due comes back the next day if it's still true; a pattern stays hidden until it changes, like a new month.
 
 ### Changed
 - The app download is much smaller. Code shrinking, turned off in 1.0.1 after a launch crash, is back on with that crash fixed.

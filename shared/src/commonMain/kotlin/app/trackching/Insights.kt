@@ -63,8 +63,13 @@ data class Insight(
     val then: Long = 0,
     val amount: Long = 0,
     val subject: String = "",
+    /** P6-7: a grouped line's own lines, by key, so dismissing it dismisses each of them. Empty for a single line. */
+    val parts: List<String> = emptyList(),
 ) {
     val tier: Tier get() = rule.tier
+
+    /** The keys a dismiss saves: the line's own, or each grouped line's. */
+    val keys: List<String> get() = parts.ifEmpty { listOf(key) }
 }
 
 /** An account as Heads up sees it. What a credit account holds is owed, so R3 and R5 skip them. */
@@ -85,15 +90,24 @@ data class InsightInput(
     val zone: TimeZone = TimeZone.UTC,
 )
 
-/** Every line that applies [today], ranked and grouped. Home shows the first 3. */
-fun insightsOf(input: InsightInput, today: LocalDate): List<Insight> {
-    val lines = dueLines(input, today) + belowZero(input) + runningLow(input, today) +
+/**
+ * Every line that applies [today], ranked and grouped. Home shows the first 3.
+ * P6-7: lines in [dismissed] are left out before grouping, so a group only counts what's still showing.
+ */
+fun insightsOf(input: InsightInput, today: LocalDate, dismissed: Map<String, LocalDate> = emptyMap()): List<Insight> =
+    ranked(insightLines(input, today).filterNot { isDismissed(it, dismissed, today) }, input.hidden)
+
+/** Every line that applies [today], one per subject, before grouping and ranking. */
+fun insightLines(input: InsightInput, today: LocalDate): List<Insight> =
+    dueLines(input, today) + belowZero(input) + runningLow(input, today) +
         patterns(input, today) + checkAmounts(input, today) +
         listOfNotNull(monthClosed(input, today), spendingBelow(input, today), waiting(input, today), backup(input, today))
-    return lines.groupBy { it.rule }.values
-        .map { sameRule -> if (sameRule.size == 1) sameRule.single() else grouped(sameRule, input.hidden) }
+
+/** Groups each rule's lines and puts everything in order. */
+fun ranked(lines: List<Insight>, hidden: Boolean): List<Insight> =
+    lines.groupBy { it.rule }.values
+        .map { sameRule -> if (sameRule.size == 1) sameRule.single() else grouped(sameRule, hidden) }
         .sortedWith(InsightOrder)
-}
 
 /** Tier first, then the rule's own order, then the key, so nothing jumps between opens. */
 val InsightOrder: Comparator<Insight> =
@@ -379,5 +393,6 @@ private fun grouped(lines: List<Insight>, hidden: Boolean): Insight {
     return Insight(
         "${first.rule.id}:group:" + sorted.joinToString("+") { it.key.removePrefix("${first.rule.id}:") },
         first.rule, title, detail, target, first.order, first.then, total, names,
+        parts = sorted.map { it.key },
     )
 }

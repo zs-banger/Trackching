@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 
@@ -47,6 +50,8 @@ fun HomeScreen(
     onOpenTxn: (Long) -> Unit,
     version: String = "", // P6-9: the installed version, to tell whether an update is newer
     onOpenSettings: () -> Unit = {}, // P6-10: Back up first
+    onHeadsUp: (InsightTarget) -> Unit = {}, // P6-6: a tapped HEADS UP line
+    showUndo: (String, () -> Unit) -> Unit = { _, _ -> }, // P6-7: Dismissed, with Undo
 ) {
     val zone = remember { TimeZone.currentSystemDefault() }
     val today = Clock.System.todayIn(zone)
@@ -65,6 +70,13 @@ fun HomeScreen(
     val installer = rememberUpdateInstaller()
     val installState by installer.state.collectAsState()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { installer.resume() } // back from "Install unknown apps"
+    // P6-6: what Heads up watches, so it updates after a save, a payment, a check-in, a dismiss or a backup.
+    val settings by remember(ledger) { ledger.allSettings() }.collectAsState(initial = null)
+    val iouRows by remember(ledger, today) { ledger.ious(today) }.collectAsState(initial = null)
+    val waiting by remember(ledger, today) { ledger.dueCount(today) }.collectAsState(initial = null)
+    val hidden = LocalAmountsHidden.current
+    var headsUp by remember { mutableStateOf<List<Insight>>(emptyList()) }
+    var seeingAll by remember { mutableStateOf(false) }
 
     // Wait for everything, so no section flashes "empty" or ₱ 0.00 while loading.
     val balances = loadedBalances ?: return
@@ -84,11 +96,36 @@ fun HomeScreen(
     val before = remember(history, today) { flowOf(inRange(history, sameDaysLastMonthRange(today, zone))) }
     val todays = remember(history, today) { todayRows(history, today, zone) }
 
+    // P6-6: worked out off the main thread, so Home opens as fast as before. The box shows once it's ready.
+    LaunchedEffect(history, balances, settings, iouRows, waiting, today, hidden) {
+        headsUp = withContext(Dispatchers.Default) { ledger.headsUp(today, zone, hidden) }
+    }
+    // P6-7: counts a line as shown each time Home shows it in the top 3.
+    val topKeys = headsUp.take(HeadsUpShown).map { it.key }
+    LaunchedEffect(topKeys) {
+        val top = headsUp.take(HeadsUpShown)
+        withContext(Dispatchers.Default) { top.forEach { ledger.countInsight(it.rule, Counted.Shown) } }
+    }
+    fun openLine(line: Insight) {
+        ledger.countInsight(line.rule, Counted.Tapped)
+        seeingAll = false
+        onHeadsUp(line.target)
+    }
+    fun dismissLine(line: Insight) {
+        ledger.dismissInsight(line, today)
+        headsUp = headsUp - line // gone right away; the next work-out agrees
+        if (headsUp.isEmpty()) seeingAll = false
+        showUndo("Dismissed") { ledger.undoDismissInsight(line) }
+    }
+
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         TotalBalance(totalBalance(balances), onOpenAccounts)
+
+        HeadsUpBox(headsUp, onOpen = ::openLine, onDismiss = ::dismissLine, onSeeAll = { seeingAll = true })
+        if (seeingAll) HeadsUpSheet(headsUp, onOpen = ::openLine, onDismiss = ::dismissLine, onClose = { seeingAll = false })
 
         if (update != null) {
             UpdateBox(
