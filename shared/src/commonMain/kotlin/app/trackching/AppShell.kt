@@ -186,6 +186,7 @@ private fun MainShell(
     var managingAccounts by remember { mutableStateOf(false) }
     var checkingIn by remember { mutableStateOf(false) }
     var reporting by remember { mutableStateOf(false) } // the REPORTS sheet (P4-8)
+    var iouReporting by remember { mutableStateOf(false) } // the IOU REPORTS sheet (v59)
     val today = rememberToday() // audit #5: moves on at midnight and when the app comes back
     val dueCount by remember(ledger, today) { ledger.dueCount(today) }.collectAsState(initial = 0)
     val overdue by remember(ledger, today) { ledger.overdueCount(today) }.collectAsState(initial = 0)
@@ -252,14 +253,19 @@ private fun MainShell(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Wordmark(Modifier.weight(1f))
-                    if (tab == Tab.Transactions && pages.isEmpty()) {
-                        // P4-8: Reports and things waiting for an OK, with the bottom bar's badge.
-                        IconButton(onClick = { reporting = true }) {
-                            BadgedBox(badge = { if (dueCount > 0) Badge(Modifier.clearAndSetSemantics {}) { Text("$dueCount") } }) {
+                    // P4-8, v59: Reports on Transactions (things waiting for an OK) and on IOUs (overdue).
+                    val reportsBadge = if (tab == Tab.Ious) overdue else dueCount
+                    if ((tab == Tab.Transactions || tab == Tab.Ious) && pages.isEmpty()) {
+                        IconButton(onClick = { if (tab == Tab.Ious) iouReporting = true else reporting = true }) {
+                            BadgedBox(badge = { if (reportsBadge > 0) Badge(Modifier.clearAndSetSemantics {}) { Text("$reportsBadge") } }) {
                                 Icon(
                                     painterResource(Res.drawable.ic_chart),
-                                    contentDescription = if (dueCount > 0) "Reports, $dueCount waiting" else "Reports",
-                                    tint = c.ink,
+                                    contentDescription = when {
+                                        reportsBadge == 0 -> "Reports"
+                                        tab == Tab.Ious -> "Reports, $reportsBadge overdue"
+                                        else -> "Reports, $reportsBadge waiting"
+                                    },
+                                    tint = c.orangeInk,
                                 )
                             }
                         }
@@ -271,12 +277,12 @@ private fun MainShell(
                         Icon(
                             painterResource(if (hidden) Res.drawable.ic_eye_off else Res.drawable.ic_eye),
                             contentDescription = if (hidden) "Show amounts" else "Hide amounts",
-                            tint = c.ink,
+                            tint = c.orangeInk,
                         )
                     }
                     if (pages.lastOrNull() != Page.Settings) {
                         IconButton(onClick = { open(Page.Settings) }) {
-                            Icon(painterResource(Res.drawable.ic_settings), contentDescription = "Settings", tint = c.ink)
+                            Icon(painterResource(Res.drawable.ic_settings), contentDescription = "Settings", tint = c.orangeInk)
                         }
                     }
                 }
@@ -383,7 +389,6 @@ private fun MainShell(
                             ledger,
                             today = today,
                             onOpenPerson = { line, kind -> open(Page.PersonIous(line.personId, line.person, kind)) },
-                            onOpenDueSoon = { open(Page.DueSoon) },
                             onNew = { newIou = it },
                             onOpenIou = { open(Page.IouDetail(it, "IOUs")) },
                             onOpenCredit = { open(Page.CreditAccount(it, "IOUs")) },
@@ -557,6 +562,13 @@ private fun MainShell(
                     onIncomeVsExpenses = { reporting = false; open(Page.IncomeVsExpenses) },
                     onPending = { reporting = false; checkingIn = true },
                     onDismiss = { reporting = false },
+                )
+            }
+            if (iouReporting) {
+                IouReportsSheet(
+                    overdue = overdue,
+                    onDueSoon = { iouReporting = false; open(Page.DueSoon) },
+                    onDismiss = { iouReporting = false },
                 )
             }
             if (checkingIn) {

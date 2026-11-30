@@ -23,7 +23,7 @@ fun boxTitle(type: EventType): String = when (type) {
 }
 
 fun boxExplanation(type: EventType): String = when (type) {
-    EventType.Dailies -> "Dailies reset every day and count as everyday spending."
+    EventType.Dailies -> "Dailies reset every day and count as everyday spending, not event spending."
     EventType.Repeating -> "Repeating events start over every week or month, like a budget."
     EventType.Occasional -> "Occasional events come back now and then, like a trip. Each time keeps its own total."
     EventType.OneTime -> "One-time events happen once, like a birthday or a big purchase."
