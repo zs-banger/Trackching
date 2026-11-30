@@ -7,8 +7,9 @@ CREATE TABLE category (
     color INTEGER NOT NULL,              -- 0xAARRGGBB, e.g. 0xFFE07A00
     sort_order INTEGER NOT NULL DEFAULT 0,
     icon TEXT NOT NULL DEFAULT '🏷️',
-    -- P6-14: how changeable a main expense category's spending is. See 14.sqm. Subcategories and income keep the default.
-    spend_group TEXT NOT NULL DEFAULT 'VARIABLE' CHECK (spend_group IN ('VARIABLE', 'FIXED', 'NON_MONTHLY'))
+    -- P6-14: how changeable a main expense category's spending is: VARIABLE, FIXED or NON_MONTHLY. See 14.sqm.
+    -- Subcategories and income keep the default. No CHECK: SQLDelight can't read one in ALTER TABLE, so SpendGroup.of() guards it.
+    spend_group TEXT NOT NULL DEFAULT 'VARIABLE'
 );
 
 -- Same name can't appear twice under one parent. Main categories have no parent (NULL),
