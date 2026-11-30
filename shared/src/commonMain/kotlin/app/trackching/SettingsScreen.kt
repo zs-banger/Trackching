@@ -233,6 +233,12 @@ fun SettingsScreen(
                         message = "Added ${plural(added, "sample transaction")}."
                     }
                 }
+                // P6-9: the UPDATE box on Home, with made-up data, without going online.
+                Text("Shows the UPDATE box on Home with a made-up version 99.0.0.", color = c.ink2, fontSize = 13.sp)
+                StickerAction("Fake an update") {
+                    ledger.fakeUpdate(Clock.System.now().toEpochMilliseconds())
+                    message = "Home now shows a made-up update. Tap Later to hide it."
+                }
             }
         }
 
