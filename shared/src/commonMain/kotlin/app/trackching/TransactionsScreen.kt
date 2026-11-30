@@ -63,7 +63,8 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
                        event: Long? = null,
                        title: String? = null,
                        onDelete: ((txnId: Long) -> Boolean)? = null,
-                       header: (@Composable () -> Unit)? = null,) {
+                       header: (@Composable () -> Unit)? = null,
+                       startCategory: FilterOption? = null,) {
     val c = TrackchingTheme.colors
     val loaded by remember(ledger) { ledger.history() }.collectAsState(initial = null)
     val allRows = loaded ?: return // still loading: draw nothing for that split second
@@ -88,7 +89,7 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
     // P6-1: search and the Account, Category and Event filters. Kept while the app is open, like the period.
     var query by rememberSaveable { mutableStateOf("") }
     var filterAccount by rememberSaveable { mutableStateOf<Long?>(null) }
-    var filterCategory by rememberSaveable { mutableStateOf<Long?>(null) }
+    var filterCategory by rememberSaveable { mutableStateOf(startCategory?.id) } // P6-4: a category's screen sets it
     var filterEvent by rememberSaveable { mutableStateOf<Long?>(null) }
     var picking by remember { mutableStateOf<FilterKind?>(null) }
     // The pickers' choices. Archived accounts can still be picked, marked as archived.
@@ -97,7 +98,9 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
         accountRows.map { FilterOption(it.id, if (it.archived != 0L) "${it.name} (archived)" else it.name) }
     }
     val categoryOptions = remember(ledger) {
-        (ledger.mainCategories("EXPENSE") + ledger.mainCategories("INCOME")).map { FilterOption(it.id, it.name) }
+        val mains = (ledger.mainCategories("EXPENSE") + ledger.mainCategories("INCOME")).map { FilterOption(it.id, it.name) }
+        // P6-4: a subcategory opened from a category's screen isn't a main, so the chip needs its name too
+        if (startCategory != null && mains.none { it.id == startCategory.id }) listOf(startCategory) + mains else mains
     }
     val eventRows by remember(ledger) { ledger.eventsWithTotals() }.collectAsState(initial = emptyList())
     val eventOptions = remember(eventRows) { eventRows.map { FilterOption(it.id, it.name) } }

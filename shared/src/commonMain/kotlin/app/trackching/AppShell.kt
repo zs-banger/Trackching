@@ -415,7 +415,11 @@ private fun MainShell(
 
                         Tab.Events -> EventsScreen(ledger, onNewEvent = { addingEvent = true },
                             onOpenEvent = { open(Page.EventDetail(it, "Events")) })
-                        Tab.Categories -> CategoriesScreen(ledger, onLog = { adding = true })
+                        Tab.Categories -> CategoriesScreen(
+                            ledger,
+                            onLog = { adding = true },
+                            onOpenCategory = { id, kind -> open(Page.CategoryDetail(id, kind)) },
+                        )
                         Tab.Ious -> IousScreen(
                             ledger,
                             today = today,
@@ -489,6 +493,27 @@ private fun MainShell(
                         onOpenPeriod = { bucket, tab -> open(Page.PeriodHistory(bucket, tab)) },
                     )
                     Page.InterestRecord -> InterestRecordScreen(ledger, onBack = ::back)
+                    is Page.CategoryDetail -> CategoryScreen(
+                        ledger,
+                        categoryId = page.id,
+                        kind = page.kind,
+                        onBack = ::back,
+                        onOpenTransactions = { id, name, bucket, from -> open(Page.CategoryHistory(id, name, bucket, from)) },
+                    )
+                    is Page.CategoryHistory -> TransactionsScreen(
+                        ledger,
+                        onDelete = ::swipeDelete,
+                        onOpen = { id ->
+                            snackbar.currentSnackbarData?.dismiss()
+                            editing = ledger.get(id)
+                        },
+                        onLog = { adding = true },
+                        fixed = page.bucket,
+                        backTo = page.from,
+                        onBack = ::back,
+                        title = page.name,
+                        startCategory = FilterOption(page.categoryId, page.name),
+                    )
                     is Page.MonthReview -> MonthReviewScreen(
                         ledger,
                         from = page.from,
