@@ -32,7 +32,7 @@ Simulate a small team project, with planned stories, PR reviews and CI, where I 
 | `androidApp/` | The small Android shell: starts the app and shows the shared `AppShell()` screen. |
 | `.github/workflows/` | CI builds the app and runs all tests on every push and pull request. Release publishes a tagged version. |
 
-Built with Kotlin Multiplatform, Compose Multiplatform and (soon) SQLDelight.
+Built with Kotlin Multiplatform, Compose Multiplatform and SQLDelight.
 
 ## Two apps on one phone
 
@@ -79,7 +79,7 @@ Without a key (like a pull request from a fork), the release APK is signed with 
    git push origin v1.0.1
    ```
 4. The **Release** workflow builds the signed APK and publishes it as a GitHub Release, with the changelog entry as its notes.
-   It stops if the tag doesn't match `versionName` or the changelog has no entry for it.
+   It stops if the tag doesn't match `versionName`, `versionCode` isn't higher than the last release's, or the changelog has no entry for it.
 
 ### Changing a table
 
