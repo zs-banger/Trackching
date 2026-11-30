@@ -2,4 +2,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- P3-11 reminders. Asked for the first time a Reminders switch is turned on (Android 13+). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <!-- P6-10: Android's installer reports here how an update install went. Only Android calls it. -->
+        <receiver
+            android:name="app.trackching.UpdateInstallReceiver"
+            android:exported="false" />
+    </application>
 </manifest>

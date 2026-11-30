@@ -8,6 +8,10 @@
          UpdateCheck.android.kt is the only code that uses it. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- P6-10: lets Trackching hand a downloaded update to Android's installer. Android also asks you,
+         once, to allow "Install unknown apps" for Trackching, and shows its own Install prompt every time. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
