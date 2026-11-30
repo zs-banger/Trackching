@@ -10,12 +10,12 @@ jobs:
     name: Build and test (Android)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4          # 1. download code
-      - uses: actions/setup-java@v4        # 2. install Java
+      - uses: actions/checkout@v7          # 1. download code
+      - uses: actions/setup-java@v6        # 2. install Java
         with:
           distribution: temurin
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4   # 3. set up Gradle + caching
+      - uses: gradle/actions/setup-gradle@v6   # 3. set up Gradle + caching
       - name: Release key                  # 4. P5-4: unpack the release key from the secrets, if there is one
         env:
           KEYSTORE_BASE64: ${{ secrets.TRACKCHING_KEYSTORE_BASE64 }}
@@ -32,11 +32,11 @@ jobs:
           TRACKCHING_KEYSTORE_PASSWORD: ${{ secrets.TRACKCHING_KEYSTORE_PASSWORD }}
           TRACKCHING_KEY_ALIAS: trackching # not a secret: as one, GitHub hid the word "trackching" all over the logs
           TRACKCHING_KEY_PASSWORD: ${{ secrets.TRACKCHING_KEY_PASSWORD }}
-      - uses: actions/upload-artifact@v4   # 6. dev APK: "Trackching Dev", safe to test with
+      - uses: actions/upload-artifact@v7   # 6. dev APK: "Trackching Dev", safe to test with
         with:
           name: trackching-dev-apk
           path: androidApp/build/outputs/apk/debug/*.apk
-      - uses: actions/upload-artifact@v4   # 7. release APK: the one you install (see README)
+      - uses: actions/upload-artifact@v7   # 7. release APK: the one you install (see README)
         with:
           name: trackching-release-apk
           path: androidApp/build/outputs/apk/release/*.apk

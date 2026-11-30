@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,13 +72,19 @@ fun FlowCard(
         OffsetBlock(
             Modifier.fillMaxWidth().then(if (onOpenAll != null) Modifier.clickable(role = Role.Button, onClick = onOpenAll) else Modifier),
         ) {
+            val counted = "${flow.count} ${if (flow.count == 1) "transaction" else "transactions"}"
+            val hidden = LocalAmountsHidden.current
             Row(
-                Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
+                Modifier
+                    .fillMaxWidth()
+                    // Phase 5 audit #9: v59 dropped the NET label, so TalkBack says it instead.
+                    .clearAndSetSemantics { contentDescription = "$counted, net ${spokenAmount(flow.net, kindOfNet(flow.net), hidden)}" }
+                    .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    "${flow.count} ${if (flow.count == 1) "transaction" else "transactions"}".uppercase() + if (onOpenAll != null) " ›" else "",
+                    counted.uppercase() + if (onOpenAll != null) " ›" else "",
                     Modifier.weight(1f),
                     color = c.onOrange,
                     fontSize = 15.sp,

@@ -3,6 +3,14 @@
 Every version of Trackching, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [1.0.3] - 2026-11-30
+
+### Fixed
+- With App lock on, coming back after a minute away no longer closes what you had open. A half-typed transaction, the open screen and a restore you started are all still there after you unlock.
+- With App lock on, the Recents screen shows a blank card instead of your balances (Android 13 and newer).
+- The filter button and period chip on Transactions are easier to tap.
+- TalkBack says "net" before the Flow summary's amount again.
+
 ## [1.0.2] - 2026-11-30
 
 ### Changed

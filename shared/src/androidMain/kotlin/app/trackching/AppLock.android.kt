@@ -2,11 +2,13 @@ package app.trackching
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -42,6 +44,15 @@ actual fun rememberAppLock(): AppLock {
                 )
             }
         }
+    }
+}
+
+@Composable
+actual fun HideFromRecents(hide: Boolean) {
+    val context = LocalContext.current
+    // Kept as set when this leaves the screen: the setting, not the screen, decides.
+    SideEffect {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) context.findActivity()?.setRecentsScreenshotEnabled(!hide)
     }
 }
 

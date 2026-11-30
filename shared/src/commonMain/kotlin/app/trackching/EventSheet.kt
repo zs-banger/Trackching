@@ -185,6 +185,7 @@ internal fun PickDate(initial: LocalDate, onPicked: (LocalDate) -> Unit, onDismi
     val state = rememberDatePickerState(
         initialSelectedDateMillis = initial.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds(),
     )
+    if (LocalAppLocked.current) return // audit #1: not over the lock screen
     DatePickerDialog(
         onDismissRequest = onDismiss,
         confirmButton = {

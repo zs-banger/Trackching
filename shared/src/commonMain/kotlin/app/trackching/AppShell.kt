@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -88,6 +89,7 @@ fun AppShell(
     opening: ReminderTarget? = null,   // a tapped reminder (P3-11)
     onOpened: () -> Unit = {},
     devTools: Boolean = false,         // P5-3: the Dev app's sample data button. Never on in the release app
+    onLockedBack: () -> Unit = {},     // Back on the lock screen: leave the app, as before Phase 5 audit #1
 ) {
     val ledger = remember(database) { Ledger(database) }
     var setupDone by remember(ledger) { mutableStateOf(ledger.setupDone()) }
@@ -110,30 +112,43 @@ fun AppShell(
     }
 
     TrackchingTheme(theme) {
-        if (setupDone && locked) {
-            LockScreen(onUnlock = {
-                if (!lockNeeded()) locked = false
-                else appLock.unlock { ok -> if (ok) locked = false }
-            })
-        } else if (setupDone) {
-            key(generation) {
-                MainShell(
-                    ledger,
-                    version = version,
-                    devTools = devTools,
-                    theme = theme,
-                    onTheme = { theme = it; ledger.setTheme(it) },
-                    onErased = { theme = ThemeChoice.Dark; justRestored = false; setupDone = false },
-                    onRestored = {
-                        theme = ledger.theme()
-                        justRestored = true
-                        setupDone = ledger.setupDone()
-                        generation++
-                    },
-                    justRestored = justRestored,
-                    opening = opening,
-                    onOpened = onOpened,
-                )
+        HideFromRecents(setupDone && ledger.appLockOn()) // audit #2: read again after a restore or erase
+        if (setupDone) {
+            // Audit #1: the app stays underneath the lock screen, so the open tab, pages and sheet are still there
+            // after unlocking. TalkBack can't reach it, and sheets and dialogs wait (LocalAppLocked).
+            val focus = LocalFocusManager.current
+            LaunchedEffect(locked) { if (locked) focus.clearFocus(force = true) }
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
+                    CompositionLocalProvider(LocalAppLocked provides locked) {
+                        key(generation) {
+                            MainShell(
+                                ledger,
+                                version = version,
+                                devTools = devTools,
+                                theme = theme,
+                                onTheme = { theme = it; ledger.setTheme(it) },
+                                onErased = { theme = ThemeChoice.Dark; justRestored = false; setupDone = false },
+                                onRestored = {
+                                    theme = ledger.theme()
+                                    justRestored = true
+                                    setupDone = ledger.setupDone()
+                                    generation++
+                                },
+                                justRestored = justRestored,
+                                opening = opening,
+                                onOpened = onOpened,
+                            )
+                        }
+                    }
+                }
+                if (locked) {
+                    PlatformBackHandler(enabled = true) { onLockedBack() } // composed last, so it goes first
+                    LockScreen(onUnlock = {
+                        if (!lockNeeded()) locked = false
+                        else appLock.unlock { ok -> if (ok) locked = false }
+                    })
+                }
             }
         } else {
             SetupScreen(
@@ -169,7 +184,7 @@ private fun MainShell(
     fun back() { pages = pages.dropLast(1) }
     fun open(page: Page) { pages = pages + page }
 
-    PlatformBackHandler(enabled = pages.isNotEmpty()) { back() }
+    PlatformBackHandler(enabled = pages.isNotEmpty() && !LocalAppLocked.current) { back() }
     var hidden by remember(ledger) { mutableStateOf(ledger.amountsHidden()) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
