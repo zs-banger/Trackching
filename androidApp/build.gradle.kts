@@ -79,6 +79,17 @@ android {
                 "proguard-rules.pro"
             )
         }
+        // P6-12: a shrunk build next to the everyday app, to test R8 on a phone without touching real data.
+        // Same settings as release, but its own app id, the debug key, and shrinking on.
+        create("qa") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".qa"
+            versionNameSuffix = "-qa"
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
