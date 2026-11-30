@@ -386,6 +386,7 @@ private fun MainShell(
                         Tab.Home -> HomeScreen(
                             ledger,
                             version = version,
+                            onOpenSettings = { open(Page.Settings) },
                             onLog = { adding = true },
                             onNewEvent = { addingEvent = true },
                             onOpenAccounts = { open(Page.Accounts) },

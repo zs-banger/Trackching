@@ -75,6 +75,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # P6-10: don't rename the APK. The app's updater finds it on the release by this exact name.
           apk="$RUNNER_TEMP/trackching-$VERSION.apk"
           cp androidApp/build/outputs/apk/release/*.apk "$apk"
           # P6-12: R8's map from short names back to real ones, to read a crash from this release later.
