@@ -35,7 +35,7 @@ enum class InsightRule(val id: String, val tier: Tier) {
     Backup("backup", Tier.GoodToKnow), // R12
 }
 
-/** Where tapping a line goes. P6-6 turns these into screens. */
+/** Where tapping a line goes. Home (P6-6) opens the screen for each one. */
 sealed interface InsightTarget {
     data class Iou(val id: Long) : InsightTarget
     data object Ious : InsightTarget
