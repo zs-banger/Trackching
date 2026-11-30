@@ -488,6 +488,7 @@ private fun MainShell(
                         onBack = ::back,
                         onOpenPeriod = { bucket, tab -> open(Page.PeriodHistory(bucket, tab)) },
                     )
+                    Page.InterestRecord -> InterestRecordScreen(ledger, onBack = ::back)
                     is Page.MonthReview -> MonthReviewScreen(
                         ledger,
                         from = page.from,
@@ -607,6 +608,7 @@ private fun MainShell(
                     overdue = overdue,
                     onDueSoon = { iouReporting = false; open(Page.DueSoon) },
                     onMonthReview = { iouReporting = false; open(Page.MonthReview("IOUs")) },
+                    onInterestRecord = { iouReporting = false; open(Page.InterestRecord) },
                     onDismiss = { iouReporting = false },
                 )
             }

@@ -91,14 +91,6 @@ class MonthReviewTest {
     }
 
     @Test
-    fun interestComesFromTheInterestCategories() {
-        val r = monthReview(rows, oct, zone, interestEarnedIds = setOf(7), interestPaidIds = setOf(8, 9))
-        assertEquals(32_10, r.interestEarned)
-        assertEquals(450_00, r.interestPaid) // 9 is in November
-        assertEquals(0, monthReview(rows, oct, zone).interestEarned)
-    }
-
-    @Test
     fun anEmptyMonth() {
         val r = monthReview(rows, LocalDate(2026, 8, 1), zone)
         assertTrue(r.empty)

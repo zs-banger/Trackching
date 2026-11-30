@@ -679,15 +679,31 @@ class Ledger(private val db: TrackchingDatabase) {
         db.txnQueries.idsForCategory(id).asFlow().mapToList(Dispatchers.Default)
 
     /**
-     * P6-2: the transactions under Income › Interest (savings interest and interest from IOUs).
-     * Found by the id kept in settings (Phase 4 audit #1), so renaming the category doesn't lose them. Empty until it's made.
+     * P6-2, P6-11: the transactions under Income › Interest and its subcategories (Savings, From IOUs).
+     * Found by the id kept in settings (Phase 4 audit #1), so a renamed category still counts.
+     * By name only when the app hasn't made one yet, like the Interest the starter categories add.
      */
-    fun interestEarnedTxnIds(): Flow<List<Long>> =
-        categoryTxnIds(db.settingQueries.get("category.INCOME.Interest").executeAsOneOrNull()?.toLongOrNull() ?: -1)
+    fun interestEarnedTxnIds(): Flow<List<Long>> = categoryTxnIds(interestMain() ?: -1)
 
-    /** P6-2: the transactions under Fees & Charges › Interest (card interest and interest paid on IOUs). */
-    fun interestPaidTxnIds(): Flow<List<Long>> =
-        categoryTxnIds(db.settingQueries.get("category.EXPENSE.Fees & Charges.Interest").executeAsOneOrNull()?.toLongOrNull() ?: -1)
+    /** P6-2, P6-11: the transactions under Fees & Charges › Interest (card interest, and extra paid on an IOU). */
+    fun interestPaidTxnIds(): Flow<List<Long>> = categoryTxnIds(interestCharge() ?: -1)
+
+    private fun interestMain(): Long? =
+        keptCategory("category.INCOME.Interest", "INCOME", main = true)
+            ?: db.categoryQueries.findCategory("INCOME", null, "Interest").executeAsOneOrNull()
+
+    private fun interestCharge(): Long? =
+        keptCategory("category.EXPENSE.Fees & Charges.${ChargeKind.Interest.label}", "EXPENSE", main = false)
+            ?: (
+                keptCategory("category.EXPENSE.Fees & Charges", "EXPENSE", main = true)
+                    ?: db.categoryQueries.findCategory("EXPENSE", null, "Fees & Charges").executeAsOneOrNull()
+                )?.let { db.categoryQueries.findCategory("EXPENSE", it, ChargeKind.Interest.label).executeAsOneOrNull() }
+
+    /** P6-11: the interest part of each IOU payment, with the person. Re-sent when a payment changes. */
+    fun iouInterestParts(): Flow<List<IouInterestPart>> =
+        db.iouQueries.interestParts().asFlow().mapToList(Dispatchers.Default).map { rows ->
+            rows.map { IouInterestPart(it.occurred_at, it.interest_centavos, IouKind.valueOf(it.kind), it.person) }
+        }
 
     /** P6-2: every IOU that was lent or borrowed, and every payment on one. Re-sent when either changes. */
     fun reviewIous(): Flow<Pair<List<ReviewIou>, List<ReviewPayment>>> =

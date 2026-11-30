@@ -182,6 +182,15 @@ SELECT ip.iou_id, t.occurred_at, ip.principal_centavos, ip.interest_centavos
 FROM iou_payment ip
 JOIN txn t ON t.id = ip.txn_id;
 
+-- P6-11 Interest record: the interest part of every payment, with who it was with.
+interestParts:
+SELECT t.occurred_at, ip.interest_centavos, i.kind, p.name AS person
+FROM iou_payment ip
+JOIN txn t ON t.id = ip.txn_id
+JOIN iou i ON i.id = ip.iou_id
+JOIN person p ON p.id = i.person_id
+WHERE ip.interest_centavos > 0;
+
 -- Installments (P3-17).
 
 installmentsOf:
