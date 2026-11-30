@@ -38,6 +38,27 @@ fun ReportsSheet(waiting: Int, onIncomeVsExpenses: () -> Unit, onPending: () -> 
     }
 }
 
+/**
+ * REPORTS from the chart icon on IOUs (v59): Due soon, with the overdue count.
+ * Month in review and Interest record join it in v1.1.
+ */
+@Composable
+fun IouReportsSheet(overdue: Int, onDueSoon: () -> Unit, onDismiss: () -> Unit) {
+    TrackchingSheet(title = "Reports", onDismiss = onDismiss) { _ ->
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ReportCard(
+                "Due soon",
+                "Everything owed with a date, and card bills, soonest first",
+                badge = overdue,
+                onClick = onDueSoon,
+            )
+        }
+    }
+}
+
 @Composable
 private fun ReportCard(title: String, subtitle: String, badge: Int = 0, onClick: () -> Unit) {
     val c = TrackchingTheme.colors
