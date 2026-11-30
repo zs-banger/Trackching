@@ -425,6 +425,25 @@ class LedgerTest {
         assertEquals(1L, part.occurredAt)
     }
 
+    // P6-5: Heads up reads the same due list as Reminders
+
+    @Test
+    fun headsUpInputFromTheDatabase() {
+        val card = card(owed = 420_000, dueDay = 22)
+        val input = ledger.insightInput(d(11, 20), utcZone)
+        assertTrue(input.accounts.single { it.id == card }.credit)
+        assertEquals(d(11, 22), input.due.single { it.key.startsWith("card-$card") }.due) // in the next 3 days
+        val lines = insightsOf(input, d(11, 20))
+        assertEquals(InsightRule.DueSoon, lines.first().rule)
+        assertEquals(InsightRule.Backup, lines.last().rule) // never backed up
+    }
+
+    @Test
+    fun aCardBillFourDaysAwayIsNotInHeadsUp() {
+        card(owed = 420_000, dueDay = 24)
+        assertTrue(ledger.insightInput(d(11, 20), utcZone).due.none { it.key.startsWith("card-") })
+    }
+
     // P6-14: category groups
 
     @Test

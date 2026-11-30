@@ -28,6 +28,10 @@ data class DueThing(
     val target: ReminderTarget,
     /** null: no reminder when it turns overdue. */
     val overdueTitle: String? = null,
+    /** P6-5: what's owed or due, for Heads up's totals and order. Never shown from here. */
+    val centavos: Long = 0,
+    /** P6-5: the IOU, when it is one, so Heads up can open it. */
+    val iouId: Long? = null,
 )
 
 /** How many days back a missed daily check still reminds about. */

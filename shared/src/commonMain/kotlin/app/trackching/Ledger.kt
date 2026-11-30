@@ -691,16 +691,16 @@ class Ledger(private val db: TrackchingDatabase) {
      * Found by the id kept in settings (Phase 4 audit #1), so a renamed category still counts.
      * By name only when the app hasn't made one yet, like the Interest the starter categories add.
      */
-    fun interestEarnedTxnIds(): Flow<List<Long>> = categoryTxnIds(interestMain() ?: -1)
+    fun interestEarnedTxnIds(): Flow<List<Long>> = categoryTxnIds(interestMainId() ?: -1)
 
     /** P6-2, P6-11: the transactions under Fees & Charges › Interest (card interest, and extra paid on an IOU). */
-    fun interestPaidTxnIds(): Flow<List<Long>> = categoryTxnIds(interestCharge() ?: -1)
+    fun interestPaidTxnIds(): Flow<List<Long>> = categoryTxnIds(interestChargeId() ?: -1)
 
-    private fun interestMain(): Long? =
+    private fun interestMainId(): Long? =
         keptCategory("category.INCOME.Interest", "INCOME", main = true)
             ?: db.categoryQueries.findCategory("INCOME", null, "Interest").executeAsOneOrNull()
 
-    private fun interestCharge(): Long? =
+    private fun interestChargeId(): Long? =
         keptCategory("category.EXPENSE.Fees & Charges.${ChargeKind.Interest.label}", "EXPENSE", main = false)
             ?: (
                 keptCategory("category.EXPENSE.Fees & Charges", "EXPENSE", main = true)
@@ -1614,48 +1614,92 @@ class Ledger(private val db: TrackchingDatabase) {
      * It notes today as checked, so a second run today returns nothing.
      * Amounts are masked when HIDE ₱ is on, since notifications show on the lock screen.
      */
+    /**
+     * Everything with a due date (P6-5 took this out of `reminders()`, so Reminders and Heads up always agree):
+     * open IOUs with a due date, IOU parts and card payments due by [horizon], and each card's bill
+     * on the [cardDays] that are its due day, when something is owed. Amounts are masked when hidden.
+     */
+    fun dueThings(today: LocalDate, cardDays: List<LocalDate>, horizon: LocalDate = today): List<DueThing> {
+        val hidden = amountsHidden()
+        val show: (String) -> String = { masked(it, hidden) }
+        fun money(c: Long) = show(formatAmount(c, AmountKind.Transfer))
+        val things = mutableListOf<DueThing>()
+        db.iouQueries.iouList().executeAsList().map { it.toRow(today) }.forEach { row ->
+            val due = row.due ?: return@forEach
+            if (row.settled) return@forEach
+            // Phase 4 audit #6: an IOU in parts is reminded by its parts, so its last day isn't said twice.
+            if (db.iouQueries.installmentsOf(row.id).executeAsList().isNotEmpty()) return@forEach
+            things += DueThing(
+                "iou-${row.id}-$due", due, "IOU due today",
+                iouReminderText(row.kind, row.person, row.left, row.whatFor, show), ReminderTarget.Ious, "IOU overdue",
+                centavos = row.left, iouId = row.id,
+            )
+        }
+        dueInstallments(horizon).forEach { p ->
+            things += DueThing(
+                "part-${p.id}", LocalDate.parse(p.due_on), "IOU payment due today",
+                "${p.person} · payment ${p.n} of ${p.total_parts} · ${money(p.centavos)}", ReminderTarget.CheckIn, "IOU payment overdue",
+                centavos = p.centavos,
+            )
+        }
+        dueCardPayments(horizon).forEach { p ->
+            things += DueThing(
+                "card-payment-${p.id}", LocalDate.parse(p.due_on), "Card payment due today",
+                "${p.account} · ${p.name} · payment ${p.n} of ${p.total_parts} · ${money(p.centavos)}", ReminderTarget.CheckIn,
+                centavos = p.centavos,
+            )
+        }
+        db.accountQueries.creditAccounts().executeAsList().forEach { card ->
+            val dueDay = card.due_day?.toInt() ?: return@forEach
+            if (card.owedNow <= 0) return@forEach
+            cardDays.filter { nextDueDate(dueDay, it) == it }.forEach { d ->
+                val minimum = card.minimum_centavos?.let { " · minimum ${money(it)}" }.orEmpty()
+                things += DueThing(
+                    "card-${card.id}-$d", d, "Credit bill due today", "${card.name} · ${money(card.owedNow)} owed$minimum", ReminderTarget.Ious,
+                    centavos = card.owedNow,
+                )
+            }
+        }
+        return things
+    }
+
+    /**
+     * P6-5: everything Heads up's rules read, from the database, as plain data. Call it off the main thread.
+     * Due things look [DueSoonDays] ahead; card bills count on their due day in that window.
+     */
+    fun insightInput(today: LocalDate, zone: TimeZone): InsightInput = db.transactionWithResult {
+        val horizon = today.plus(DueSoonDays, DateTimeUnit.DAY)
+        val window = generateSequence(today) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= horizon }.toList()
+        val history = db.txnQueries.history().executeAsList()
+        val earned = (interestMainId()?.let { db.txnQueries.idsForCategory(it).executeAsList() } ?: emptyList()).toSet()
+        val paid = (interestChargeId()?.let { db.txnQueries.idsForCategory(it).executeAsList() } ?: emptyList()).toSet()
+        val parts = db.iouQueries.interestParts().executeAsList()
+            .map { IouInterestPart(it.occurred_at, it.interest_centavos, IouKind.valueOf(it.kind), it.person) }
+        InsightInput(
+            due = dueThings(today, cardDays = window, horizon = horizon),
+            accounts = db.accountQueries.balances().executeAsList().map {
+                InsightAccount(it.id, it.name, it.balance, it.type == AccountType.Credit.dbName)
+            },
+            history = history,
+            categoryIds = mainCategories("EXPENSE").associate { it.name to it.id },
+            waiting = dueRepeats(today).map { it.date } +
+                dueInstallments(today).map { LocalDate.parse(it.due_on) } +
+                dueCardPayments(today).map { LocalDate.parse(it.due_on) },
+            lastBackup = lastBackup(),
+            interest = interestEntries(history, earned, paid, parts),
+            hidden = amountsHidden(),
+            zone = zone,
+        )
+    }
+
     fun reminders(today: LocalDate): List<Reminder> = db.transactionWithResult {
         val checked = db.settingQueries.get("reminders_checked").executeAsOneOrNull()?.let(LocalDate::parse)
         val days = reminderDays(checked, today)
         db.settingQueries.put("reminders_checked", today.toString())
         if (days.isEmpty()) return@transactionWithResult emptyList<Reminder>()
-        val hidden = amountsHidden()
-        val show: (String) -> String = { masked(it, hidden) }
-        fun money(c: Long) = show(formatAmount(c, AmountKind.Transfer))
         val out = mutableListOf<Reminder>()
         if (reminderOn(ReminderSwitch.Ious)) {
-            val things = mutableListOf<DueThing>()
-            db.iouQueries.iouList().executeAsList().map { it.toRow(today) }.forEach { row ->
-                val due = row.due ?: return@forEach
-                if (row.settled) return@forEach
-                // Phase 4 audit #6: an IOU in parts is reminded by its parts, so its last day isn't said twice.
-                if (db.iouQueries.installmentsOf(row.id).executeAsList().isNotEmpty()) return@forEach
-                things += DueThing(
-                    "iou-${row.id}-$due", due, "IOU due today",
-                    iouReminderText(row.kind, row.person, row.left, row.whatFor, show), ReminderTarget.Ious, "IOU overdue",
-                )
-            }
-            dueInstallments(today).forEach { p ->
-                things += DueThing(
-                    "part-${p.id}", LocalDate.parse(p.due_on), "IOU payment due today",
-                    "${p.person} · payment ${p.n} of ${p.total_parts} · ${money(p.centavos)}", ReminderTarget.CheckIn, "IOU payment overdue",
-                )
-            }
-            dueCardPayments(today).forEach { p ->
-                things += DueThing(
-                    "card-payment-${p.id}", LocalDate.parse(p.due_on), "Card payment due today",
-                    "${p.account} · ${p.name} · payment ${p.n} of ${p.total_parts} · ${money(p.centavos)}", ReminderTarget.CheckIn,
-                )
-            }
-            db.accountQueries.creditAccounts().executeAsList().forEach { card ->
-                val dueDay = card.due_day?.toInt() ?: return@forEach
-                if (card.owedNow <= 0) return@forEach
-                days.filter { nextDueDate(dueDay, it) == it }.forEach { d ->
-                    val minimum = card.minimum_centavos?.let { " · minimum ${money(it)}" }.orEmpty()
-                    things += DueThing("card-${card.id}-$d", d, "Credit bill due today", "${card.name} · ${money(card.owedNow)} owed$minimum", ReminderTarget.Ious)
-                }
-            }
-            out += remindersFor(things, days)
+            out += remindersFor(dueThings(today, cardDays = days), days)
         }
         if (reminderOn(ReminderSwitch.Repeats)) {
             val labels = repeatLabels()
