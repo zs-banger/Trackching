@@ -10,7 +10,8 @@ A web app version is planned to be developed in the future for iPhones.
 2. Under **Assets**, tap `trackching-<version>.apk` to download it, then open it.
 3. Android asks once to allow installs from your browser or Files app. Allow it, then tap **Install**.
 
-**Updates:** download and open the new release's APK the same way. It installs over the old one and keeps your data.
+**Updates:** from 1.1.0, Home shows an UPDATE box when a new version is out. Tap **Download** and Android asks you to install it. It keeps your data.
+The first time, Android asks you to allow Trackching to install apps. You can also download and open the new release's APK the same way as above.
 To be told about new versions, add `https://github.com/zs-banger/Trackching` to [Obtainium](https://github.com/ImranR98/Obtainium).
 
 **Going online:** Trackching goes online only to check GitHub for a new version, once a day. It sends nothing from the app:

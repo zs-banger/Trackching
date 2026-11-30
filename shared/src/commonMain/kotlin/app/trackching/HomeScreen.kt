@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -19,7 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +46,7 @@ fun HomeScreen(
     onOpenEvent: (Long) -> Unit,
     onOpenTxn: (Long) -> Unit,
     version: String = "", // P6-9: the installed version, to tell whether an update is newer
+    onOpenSettings: () -> Unit = {}, // P6-10: Back up first
 ) {
     val zone = remember { TimeZone.currentSystemDefault() }
     val today = Clock.System.todayIn(zone)
@@ -58,7 +61,10 @@ fun HomeScreen(
     val updateSettings by remember(ledger) { ledger.updateSettings() }.collectAsState(initial = emptyMap())
     val update = remember(updateSettings, version) { updateToShow(updateSettings, version) }
     var readingNotes by remember { mutableStateOf(false) }
-    val uri = LocalUriHandler.current
+    // P6-10: the download and install. It carries on while you're on another tab or out of the app.
+    val installer = rememberUpdateInstaller()
+    val installState by installer.state.collectAsState()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { installer.resume() } // back from "Install unknown apps"
 
     // Wait for everything, so no section flashes "empty" or ₱ 0.00 while loading.
     val balances = loadedBalances ?: return
@@ -84,10 +90,15 @@ fun HomeScreen(
         if (update != null) {
             UpdateBox(
                 update,
+                installState,
+                backUpFirst = remember(today) { backUpFirst(ledger.lastBackup(), today) },
                 onWhatsNew = { readingNotes = true },
                 onLater = { ledger.updateLater(update.version) },
-                // Until P6-10 downloads it in the app, the release page has the APK.
-                onDownload = { uri.openUri(update.pageUrl) },
+                onDownload = { installer.start(update) },
+                onBackUp = onOpenSettings,
+                onCancel = { installer.cancel() },
+                onAllow = { installer.allow() },
+                onDismiss = { installer.dismiss() },
             )
             if (readingNotes) WhatsNewSheet(update, onDismiss = { readingNotes = false })
         }
@@ -125,23 +136,83 @@ fun HomeScreen(
     }
 }
 
-/** P6-9: a new version is out. What's new, Later (until the next version), or Download. */
+/**
+ * P6-9, P6-10: a new version is out. What's new, Later (until the next version), or Download,
+ * which then shows how the download and install are going.
+ */
 @Composable
-private fun UpdateBox(update: Release, onWhatsNew: () -> Unit, onLater: () -> Unit, onDownload: () -> Unit) {
+private fun UpdateBox(
+    update: Release,
+    state: InstallState,
+    backUpFirst: Boolean,
+    onWhatsNew: () -> Unit,
+    onLater: () -> Unit,
+    onDownload: () -> Unit,
+    onBackUp: () -> Unit,
+    onCancel: () -> Unit,
+    onAllow: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val c = TrackchingTheme.colors
     BoxedSection("Update") {
-        Column {
-            Text("Trackching ${update.version} is out", color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "${downloadSize(update.apkSize ?: 0)} download. Turn off update checks in Settings › About.",
+        Text("Trackching ${update.version} is out", color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        when (state) {
+            InstallState.Idle -> {
+                Text(
+                    "${downloadSize(update.apkSize ?: 0)} download. Turn off update checks in Settings › About.",
+                    color = c.ink2,
+                    fontSize = 13.sp,
+                )
+                if (backUpFirst) {
+                    Text("Your last backup is over a week old. Back up first, just in case.", color = c.orangeInk, fontSize = 13.sp)
+                    StickerAction("Back up first", size = StickerSize.Medium, onClick = onBackUp)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StickerAction("What's new", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onWhatsNew)
+                    StickerAction("Later", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onLater)
+                    StickerAction("Download", primary = true, modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onDownload)
+                }
+            }
+            is InstallState.Downloading -> {
+                Text(state.percent?.let { "Downloading… $it%" } ?: "Downloading…", color = c.ink2, fontSize = 13.sp)
+                val percent = state.percent
+                if (percent == null) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = c.orange, trackColor = c.line)
+                } else {
+                    LinearProgressIndicator(
+                        progress = { percent / 100f },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = c.orange,
+                        trackColor = c.line,
+                    )
+                }
+                StickerAction("Cancel", size = StickerSize.Medium, onClick = onCancel)
+            }
+            InstallState.Checking -> Text("Checking the download…", color = c.ink2, fontSize = 13.sp)
+            InstallState.NeedsPermission -> {
+                Text(
+                    "To install it, Android needs you to allow Trackching to install apps. You only do this once. " +
+                        "Turn on Allow from this source, then come back.",
+                    color = c.ink2,
+                    fontSize = 13.sp,
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StickerAction("Cancel", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onCancel)
+                    StickerAction("Allow", primary = true, modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onAllow)
+                }
+            }
+            InstallState.Installing -> Text(
+                "Android will ask you to install it. Your data and settings stay as they are.",
                 color = c.ink2,
                 fontSize = 13.sp,
             )
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StickerAction("What's new", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onWhatsNew)
-            StickerAction("Later", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onLater)
-            StickerAction("Download", primary = true, modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onDownload)
+            is InstallState.Failed -> {
+                Text(state.why, color = c.orangeInk, fontSize = 13.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StickerAction("OK", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onDismiss)
+                    StickerAction("Try again", primary = true, modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onDownload)
+                }
+            }
         }
     }
 }
