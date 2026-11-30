@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -58,63 +57,35 @@ fun Modifier.offsetShadow(color: Color, x: Dp = 6.dp, y: Dp = 5.dp): Modifier =
     }
 
 /**
- * Section label. One line: a blue sticker with an orange edge.
- * Two lines (`second`): a blue sticker with an orange one tucked under it.
+ * Section and report label: a blue sticker with an orange edge and white text.
+ * Always one line. v59 dropped the stacked blue-over-orange tag.
  */
 @Composable
-fun Tag(text: String, modifier: Modifier = Modifier, second: String? = null) {
-    val c = TrackchingTheme.colors
-    if (second == null) {
-        Text(
-            text.uppercase(),
-            modifier = modifier
-                .semantics { heading() } // P5-2: TalkBack can jump from section to section
-                .padding(end = 6.dp, bottom = 5.dp) // room for the edge
-                .offsetShadow(c.orange)
-                .background(c.blue)
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            color = c.onBlue,
-            style = StickerText,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    } else {
-        Column(modifier.semantics(mergeDescendants = true) { heading() }) {
-            Text(
-                text.uppercase(),
-                modifier = Modifier
-                    .zIndex(1f) // draw on top of the orange one
-                    .background(c.blue)
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                color = c.onBlue,
-                style = StickerText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                second.uppercase(),
-                modifier = Modifier
-                    .padding(start = 24.dp)
-                    .offset(y = (-9).dp) // slide up under the blue one
-                    .background(c.orange)
-                    .padding(start = 12.dp, end = 12.dp, top = 13.dp, bottom = 4.dp),
-                color = c.onOrange,
-                style = StickerText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/** The big title under the header on a tab: a blue sticker with an orange edge (P4-3). */
-@Composable
-fun StickerTitle(text: String, modifier: Modifier = Modifier) {
+fun Tag(text: String, modifier: Modifier = Modifier) {
     val c = TrackchingTheme.colors
     Text(
         text.uppercase(),
         modifier = modifier
-            .padding(start = 16.dp, top = 8.dp, bottom = 4.dp)
+            .semantics { heading() } // P5-2: TalkBack can jump from section to section
+            .padding(end = 6.dp, bottom = 5.dp) // room for the edge
+            .offsetShadow(c.orange)
+            .background(c.blue)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        color = c.onBlue,
+        style = StickerText,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** The big title under the header on a tab: a blue sticker with an orange edge (P4-3). */
+@Composable
+fun StickerTitle(text: String, modifier: Modifier = Modifier, start: Dp = 16.dp) {
+    val c = TrackchingTheme.colors
+    Text(
+        text.uppercase(),
+        modifier = modifier
+            .padding(start = start, top = 8.dp, bottom = 4.dp)
             .semantics { heading() } // TalkBack can jump between headings
             .padding(end = 8.dp, bottom = 6.dp) // room for the edge
             .offsetShadow(c.orange, x = 8.dp, y = 6.dp)
@@ -137,7 +108,6 @@ fun StickerTitle(text: String, modifier: Modifier = Modifier) {
 fun BoxedSection(
     tag: String,
     modifier: Modifier = Modifier,
-    second: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = TrackchingTheme.colors
@@ -152,7 +122,7 @@ fun BoxedSection(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             content = content,
         )
-        Tag(tag, Modifier.align(Alignment.TopCenter), second = second)
+        Tag(tag, Modifier.align(Alignment.TopCenter))
     }
 }
 
