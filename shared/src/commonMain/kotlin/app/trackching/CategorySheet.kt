@@ -81,6 +81,11 @@ fun CategorySheet(ledger: Ledger, onDismiss: () -> Unit) {
                 }
             }
 
+            if (form.hasGroup) {
+                Label("Group")
+                GroupPicker(form.group, onPick = { form.group = it })
+            }
+
             Label("Color")
             Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CategoryColors.forEach { color ->
@@ -125,7 +130,7 @@ fun CategorySheet(ledger: Ledger, onDismiss: () -> Unit) {
                     .clickable(enabled = form.canSave && !saved, role = Role.Button) {
                         if (saved) return@clickable
                         saved = true
-                        ledger.addCategory(form.name, form.kind, form.parentId, form.color, form.icon)
+                        ledger.addCategory(form.name, form.kind, form.parentId, form.color, form.icon, form.group)
                         close()
                     },
                 color = if (form.canSave) c.orange else c.line,
@@ -140,6 +145,23 @@ fun CategorySheet(ledger: Ledger, onDismiss: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+/** P6-14: Variable, Fixed or Non-monthly, with a line saying what the picked one means. */
+@Composable
+internal fun GroupPicker(selected: SpendGroup, onPick: (SpendGroup) -> Unit) {
+    val c = TrackchingTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SpendGroup.entries.forEach { group ->
+                Chip(group.label, selected = selected == group, onClick = { onPick(group) })
+            }
+        }
+        Text(selected.hint, color = c.ink2, fontSize = 13.sp)
     }
 }
 

@@ -25,6 +25,10 @@ class CategoryForm(private val takenNames: (kind: String, parentId: Long?) -> Se
     var parentId by mutableStateOf<Long?>(null)
     var color by mutableStateOf(CategoryColors.first())
     var icon by mutableStateOf(CategoryIcons.first())
+    var group by mutableStateOf(SpendGroup.Variable) // P6-14: main expense categories only
+
+    /** The Group picker shows only for a main expense category. */
+    val hasGroup: Boolean get() = kind == "EXPENSE" && parentId == null
 
     /** Switching Expense/Income clears "Under", because the old parent belongs to the other kind. */
     fun pickKind(newKind: String) {

@@ -29,6 +29,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.trackching.db.MonthTotals
@@ -47,6 +50,10 @@ fun CategoriesScreen(ledger: Ledger, onLog: () -> Unit, onOpenCategory: (id: Lon
         .collectAsState(initial = emptyList())
     val groups = remember(rows) { groupCategories(rows) }
     val all = remember(groups) { allTotal(groups) }
+    val groupOf by remember(ledger) { ledger.categoryGroups() }.collectAsState(initial = emptyMap())
+    val sections = remember(groups, groupOf, kind) {
+        if (kind == "EXPENSE") spendSections(groups, groupOf).map { it to it.categories } else null
+    }
     var editing by remember { mutableStateOf<Picked?>(null) }
     var deleting by remember { mutableStateOf<Picked?>(null) }
 
@@ -74,22 +81,27 @@ fun CategoriesScreen(ledger: Ledger, onLog: () -> Unit, onOpenCategory: (id: Lon
                 )
             }
         }
-        items(groups, key = { it.main.id }) { group ->
-            val main = Picked(group.main.id, group.main.name, hasSubs = group.subs.isNotEmpty())
-            Box(Modifier.fillMaxWidth().background(c.band2)) {
-                // P6-4: a main opens its screen, where ✎ edits it. Subcategories are still edited from here.
-                CategoryLine(
-                    group.main, group.total, all,
-                    onClick = { onOpenCategory(group.main.id, kind) },
-                    bold = true, size = 17.sp, mainColor = group.main.color, clickLabel = "Open",
-                )
-            }
-            // Money logged on a main *before* it got subcategories: show it, so the subs add up.
-            if (group.subs.isNotEmpty() && group.main.total != 0L) {
-                CategoryLine(group.main, group.main.total, all, onClick = { editing = main }, indent = true, nameOverride = "${group.main.name} (directly)", mainColor = group.main.color)
-            }
-            group.subs.forEach { sub ->
-                CategoryLine(sub, sub.total, all, onClick = { editing = Picked(sub.id, sub.name, hasSubs = false) }, indent = true, mainColor = group.main.color)
+        // P6-14: spending sits under its group's header (Variable, Fixed, Non-monthly). Income has no groups.
+        val shown = sections ?: listOf(null to groups)
+        shown.forEach { (section, list) ->
+            if (section != null) item(key = "group-${section.group.dbName}") { GroupHeader(section) }
+            items(list, key = { it.main.id }) { group ->
+                val main = Picked(group.main.id, group.main.name, hasSubs = group.subs.isNotEmpty())
+                Box(Modifier.fillMaxWidth().background(c.band2)) {
+                    // P6-4: a main opens its screen, where ✎ edits it. Subcategories are still edited from here.
+                    CategoryLine(
+                        group.main, group.total, all,
+                        onClick = { onOpenCategory(group.main.id, kind) },
+                        bold = true, size = 17.sp, mainColor = group.main.color, clickLabel = "Open",
+                    )
+                }
+                // Money logged on a main *before* it got subcategories: show it, so the subs add up.
+                if (group.subs.isNotEmpty() && group.main.total != 0L) {
+                    CategoryLine(group.main, group.main.total, all, onClick = { editing = main }, indent = true, nameOverride = "${group.main.name} (directly)", mainColor = group.main.color)
+                }
+                group.subs.forEach { sub ->
+                    CategoryLine(sub, sub.total, all, onClick = { editing = Picked(sub.id, sub.name, hasSubs = false) }, indent = true, mainColor = group.main.color)
+                }
             }
         }
         if (groups.isNotEmpty()) {
@@ -108,6 +120,29 @@ fun CategoriesScreen(ledger: Ledger, onLog: () -> Unit, onOpenCategory: (id: Lon
     }
     deleting?.let { p ->
         DeleteCategorySheet(ledger, p.id, p.name, hasSubs = p.hasSubs, onDismiss = { deleting = null })
+    }
+}
+
+/** P6-14: "VARIABLE", its total and "62% of all spending". Masked when HIDE ₱ is on. */
+@Composable
+private fun GroupHeader(section: SpendSection) {
+    val c = TrackchingTheme.colors
+    val hidden = LocalAmountsHidden.current
+    val share = shareOfSpending(section.share)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 6.dp)
+            .clearAndSetSemantics {
+                heading()
+                contentDescription = "${section.group.label}, ${spokenAmount(section.total, AmountKind.Transfer, hidden)}, $share"
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Tag(section.group.label)
+        Text(share, Modifier.weight(1f), color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        AmountText(section.total, AmountKind.Transfer, color = c.ink, fontSize = 17.sp)
     }
 }
 

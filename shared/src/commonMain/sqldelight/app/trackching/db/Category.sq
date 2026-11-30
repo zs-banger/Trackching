@@ -6,7 +6,10 @@ CREATE TABLE category (
     parent_id INTEGER REFERENCES category(id),
     color INTEGER NOT NULL,              -- 0xAARRGGBB, e.g. 0xFFE07A00
     sort_order INTEGER NOT NULL DEFAULT 0,
-    icon TEXT NOT NULL DEFAULT '🏷️'
+    icon TEXT NOT NULL DEFAULT '🏷️',
+    -- P6-14: how changeable a main expense category's spending is: VARIABLE, FIXED or NON_MONTHLY. See 14.sqm.
+    -- Subcategories and income keep the default. No CHECK: SQLDelight can't read one in ALTER TABLE, so SpendGroup.of() guards it.
+    spend_group TEXT NOT NULL DEFAULT 'VARIABLE'
 );
 
 -- Same name can't appear twice under one parent. Main categories have no parent (NULL),
@@ -15,8 +18,8 @@ CREATE UNIQUE INDEX category_unique_name
 ON category(kind, COALESCE(parent_id, 0), name COLLATE NOCASE);
 
 insert:
-INSERT INTO category(name, kind, parent_id, color, sort_order)
-VALUES (?, ?, ?, ?, ?);
+INSERT INTO category(name, kind, parent_id, color, sort_order, spend_group)
+VALUES (?, ?, ?, ?, ?, ?);
 
 lastId:
 SELECT last_insert_rowid();
@@ -40,8 +43,19 @@ LIMIT ?;
 
 -- New category, placed last.
 create:
-INSERT INTO category(name, kind, parent_id, color, icon, sort_order)
-VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM category));
+INSERT INTO category(name, kind, parent_id, color, icon, sort_order, spend_group)
+VALUES (?, ?, ?, ?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM category), ?);
+
+-- P6-14: Variable, Fixed or Non-monthly.
+setGroup:
+UPDATE category SET spend_group = ? WHERE id = ?;
+
+-- P6-14: every main expense category's group, for the headers on Categories.
+groups:
+SELECT id, spend_group FROM category WHERE kind = 'EXPENSE' AND parent_id IS NULL;
+
+groupOf:
+SELECT spend_group FROM category WHERE id = ? AND kind = 'EXPENSE' AND parent_id IS NULL;
 
 rename:
 UPDATE category SET name = ? WHERE id = ?;
@@ -108,8 +122,8 @@ backupAll:
 SELECT * FROM category ORDER BY parent_id IS NOT NULL, id;
 
 backupInsert:
-INSERT INTO category(id, name, kind, parent_id, color, sort_order, icon)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+INSERT INTO category(id, name, kind, parent_id, color, sort_order, icon, spend_group)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 -- One category by kind, main (or none) and name, ignoring case (P3-16).
 findCategory:

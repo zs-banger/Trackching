@@ -1,0 +1,5 @@
+-- P6-14: category groups. Each main expense category is VARIABLE, FIXED or NON_MONTHLY,
+-- so Categories can show how much of the spending can change. Every existing category starts as VARIABLE.
+-- No CHECK on the column: SQLDelight can't resolve one inside ALTER TABLE ADD COLUMN. SpendGroup.of() reads
+-- anything unknown as Variable, and the app only ever writes SpendGroup.dbName.
+ALTER TABLE category ADD COLUMN spend_group TEXT NOT NULL DEFAULT 'VARIABLE';

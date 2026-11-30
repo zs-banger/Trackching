@@ -425,6 +425,60 @@ class LedgerTest {
         assertEquals(1L, part.occurredAt)
     }
 
+    // P6-14: category groups
+
+    @Test
+    fun startersHaveSensibleGroups() {
+        assertEquals(SpendGroup.Variable, ledger.categoryGroup(main("Food & Beverages")))
+        assertEquals(SpendGroup.Fixed, ledger.categoryGroup(main("Bills & Utilities")))
+        assertNull(ledger.categoryGroup(category("Meals"))) // a subcategory has no group
+        assertNull(ledger.categoryGroup(main("Salary", "INCOME"))) // neither does income
+    }
+
+    @Test
+    fun aNewMainExpenseTakesItsGroup() {
+        val rent = ledger.addCategory("Rent", "EXPENSE", null, CategoryColors[0], CategoryIcons[0], SpendGroup.Fixed)
+        assertEquals(SpendGroup.Fixed, ledger.categoryGroup(rent))
+        val gym = ledger.addCategory("Gym", "EXPENSE", null, CategoryColors[0], CategoryIcons[0])
+        assertEquals(SpendGroup.Variable, ledger.categoryGroup(gym))
+        val sub = ledger.addCategory("Water", "EXPENSE", rent, CategoryColors[0], CategoryIcons[0], SpendGroup.NonMonthly)
+        assertEquals("VARIABLE", db.categoryQueries.categoryById(sub).executeAsOne().spend_group)
+    }
+
+    @Test
+    fun aGroupCanBeChanged() = runBlocking {
+        val food = main("Food & Beverages")
+        ledger.setCategoryGroup(food, SpendGroup.NonMonthly)
+        assertEquals(SpendGroup.NonMonthly, ledger.categoryGroup(food))
+        assertEquals(SpendGroup.NonMonthly, ledger.categoryGroups().first()[food])
+        ledger.setCategoryGroup(category("Meals"), SpendGroup.Fixed) // does nothing on a subcategory
+        assertEquals("VARIABLE", db.categoryQueries.categoryById(category("Meals")).executeAsOne().spend_group)
+    }
+
+    @Test
+    fun groupsSurviveBackupAndRestore() {
+        val food = main("Food & Beverages")
+        ledger.setCategoryGroup(food, SpendGroup.NonMonthly)
+        val file = ledger.backupFile(d(11, 1))
+        ledger.eraseAll()
+        ledger.restore(openBackup(encodeBackup(file)).let { (it as Opened.Ok).file })
+        assertEquals(SpendGroup.NonMonthly, ledger.categoryGroup(food))
+        assertEquals(SpendGroup.Fixed, ledger.categoryGroup(main("Bills & Utilities")))
+    }
+
+    @Test
+    fun anOlderBackupGivesVariable() {
+        val bills = main("Bills & Utilities")
+        // A format 13 file has no "group" at all.
+        val old = encodeBackup(ledger.backupFile(d(11, 1)))
+            .replace(Regex(""",\s*"group":\s*"[A-Z_]*""""), "")
+            .replace(Regex(""""format":\s*\d+"""), "\"format\": 13")
+        assertTrue("\"group\"" !in old)
+        ledger.eraseAll()
+        ledger.restore((openBackup(old) as Opened.Ok).file)
+        assertEquals(SpendGroup.Variable, ledger.categoryGroup(bills))
+    }
+
     @Test
     fun restoringAnArchivedBankDoesntBackPayInterest() { // audit #2
         val mari = mari()
@@ -666,7 +720,7 @@ class LedgerTest {
     @Test
     fun databaseAlsoBlocksDuplicateMains() {
         // Skips Ledger on purpose: proves the unique index works on its own, even with NULL parents.
-        assertFails { db.categoryQueries.create("TRANSPORTATION", "EXPENSE", null, CategoryColors[0], "🚌") }
+        assertFails { db.categoryQueries.create("TRANSPORTATION", "EXPENSE", null, CategoryColors[0], "🚌", "VARIABLE") }
     }
 
     @Test

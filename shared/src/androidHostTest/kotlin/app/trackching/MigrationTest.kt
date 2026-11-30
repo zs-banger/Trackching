@@ -215,4 +215,15 @@ class MigrationTest {
         // The transaction is still there after the indexes are built.
         assertEquals(1L, TrackchingDatabase(driver).txnQueries.countAll().executeAsOne())
     }
+
+    @Test
+    fun oldCategoriesStartAsVariable() { // P6-14
+        val driver = openCopyOfVersion1()
+        driver.execute(null, "INSERT INTO category(name, kind, color) VALUES ('Rent', 'EXPENSE', 0)", 0)
+        TrackchingDatabase.Schema.migrate(driver, 1, TrackchingDatabase.Schema.version)
+        val ledger = Ledger(TrackchingDatabase(driver))
+        assertEquals(SpendGroup.Variable, ledger.categoryGroup(1))
+        ledger.setCategoryGroup(1, SpendGroup.Fixed)
+        assertEquals(SpendGroup.Fixed, ledger.categoryGroup(1))
+    }
 }
