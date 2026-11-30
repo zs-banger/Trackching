@@ -28,9 +28,16 @@ const val UpdateCheckEveryMillis = 24L * 60 * 60 * 1000
 /**
  * A release on GitHub: its version without the "v" (1.1.0), its page, its notes (the CHANGELOG entry the
  * release workflow puts there), and the size of its `trackching-X.Y.Z.apk` in bytes. Null size: no APK
- * with that name, so there's nothing to download and no UPDATE box (P6-9).
+ * with that name, so there's nothing to download and no UPDATE box (P6-9). The APK's link and digest are for P6-10.
  */
-data class Release(val version: String, val pageUrl: String, val notes: String = "", val apkSize: Long? = null)
+data class Release(
+    val version: String,
+    val pageUrl: String,
+    val notes: String = "",
+    val apkSize: Long? = null,
+    val apkUrl: String = "",     // P6-10: where to download the APK
+    val apkDigest: String? = null, // P6-10: GitHub's "sha256:…" for it, to catch a damaged download
+)
 
 /** The APK's name on a release. The release workflow names it this way, and the app finds it by this name. */
 fun apkName(version: String): String = "trackching-$version.apk"
@@ -97,7 +104,9 @@ private fun readRelease(body: String): Release? {
         (asset as? JsonObject)?.takeIf { it["name"]?.jsonPrimitive?.contentOrNull == apkName(version) }
     }
     val size = apk?.get("size")?.jsonPrimitive?.longOrNull
-    return Release(version, page, notes, size)
+    val url = apk?.get("browser_download_url")?.jsonPrimitive?.contentOrNull ?: ""
+    val digest = apk?.get("digest")?.jsonPrimitive?.contentOrNull
+    return Release(version, page, notes, size, url, digest)
 }
 
 /**
@@ -112,7 +121,14 @@ fun updateToShow(settings: Map<String, String>, installed: String): Release? {
     val size = settings["updates_apk_size"]?.toLongOrNull() ?: return null
     val later = settings["updates_later"]?.takeIf { it.isNotBlank() }
     if (later != null && !isNewer(latest, later)) return null
-    return Release(latest, settings["updates_page"] ?: return null, settings["updates_notes"] ?: "", size)
+    return Release(
+        version = latest,
+        pageUrl = settings["updates_page"] ?: return null,
+        notes = settings["updates_notes"] ?: "",
+        apkSize = size,
+        apkUrl = settings["updates_apk_url"] ?: "",
+        apkDigest = settings["updates_apk_digest"]?.takeIf { it.isNotBlank() },
+    )
 }
 
 /** "3.1 MB", or "850 KB" under a megabyte. Megabytes of 1,000,000 bytes, like Android's own Files app. */

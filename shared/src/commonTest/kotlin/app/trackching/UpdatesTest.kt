@@ -56,10 +56,14 @@ class UpdatesTest {
         val body = """
             {"url":"x","html_url":"https://github.com/zs-banger/Trackching/releases/tag/v1.1.0",
              "tag_name":"v1.1.0","draft":false,"prerelease":false,"body":"### Added\n- Updates",
-             "assets":[{"name":"trackching-1.1.0-mapping.txt","size":900},{"name":"trackching-1.1.0.apk","size":3145728}]}
+             "assets":[{"name":"trackching-1.1.0-mapping.txt","size":900},{"name":"trackching-1.1.0.apk","size":3145728,
+               "browser_download_url":"https://github.com/d/trackching-1.1.0.apk","digest":"sha256:ab12"}]}
         """.trimIndent()
         assertEquals(
-            Release("1.1.0", "https://github.com/zs-banger/Trackching/releases/tag/v1.1.0", "### Added\n- Updates", 3_145_728),
+            Release(
+                "1.1.0", "https://github.com/zs-banger/Trackching/releases/tag/v1.1.0", "### Added\n- Updates", 3_145_728,
+                apkUrl = "https://github.com/d/trackching-1.1.0.apk", apkDigest = "sha256:ab12",
+            ),
             parseLatestRelease(body),
         )
     }

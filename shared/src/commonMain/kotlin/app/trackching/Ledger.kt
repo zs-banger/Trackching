@@ -1501,6 +1501,8 @@ class Ledger(private val db: TrackchingDatabase) {
             db.settingQueries.put("updates_page", latest.pageUrl)
             db.settingQueries.put("updates_notes", latest.notes)
             db.settingQueries.put("updates_apk_size", latest.apkSize?.toString() ?: "")
+            db.settingQueries.put("updates_apk_url", latest.apkUrl)
+            db.settingQueries.put("updates_apk_digest", latest.apkDigest ?: "")
         }
     }
 
