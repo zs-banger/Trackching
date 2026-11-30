@@ -1,0 +1,4 @@
+-- P6-14: category groups. Each main expense category is Variable, Fixed or Non-monthly,
+-- so Categories can show how much of the spending can change. Every existing category starts as Variable.
+ALTER TABLE category ADD COLUMN spend_group TEXT NOT NULL DEFAULT 'VARIABLE'
+    CHECK (spend_group IN ('VARIABLE', 'FIXED', 'NON_MONTHLY'));

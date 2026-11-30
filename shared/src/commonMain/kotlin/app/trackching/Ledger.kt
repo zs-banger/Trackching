@@ -479,7 +479,14 @@ class Ledger(private val db: TrackchingDatabase) {
         db.categoryQueries.namesUnder(kind, parentId).executeAsList().map { it.lowercase() }.toSet()
 
     /** Adds a main category (parentId = null) or a subcategory. Returns its id. */
-    fun addCategory(name: String, kind: String, parentId: Long?, color: Long, icon: String): Long {
+    fun addCategory(
+        name: String,
+        kind: String,
+        parentId: Long?,
+        color: Long,
+        icon: String,
+        group: SpendGroup = SpendGroup.Variable, // P6-14: only kept for main expense categories
+    ): Long {
         val clean = name.trim()
         require(clean.isNotEmpty()) { "A category needs a name" }
         return db.transactionWithResult {
@@ -491,7 +498,8 @@ class Ledger(private val db: TrackchingDatabase) {
             require(db.categoryQueries.nameTaken(kind, parentId, clean).executeAsOne() == 0L) {
                 "$clean already exists there"
             }
-            db.categoryQueries.create(clean, kind, parentId, color, icon)
+            val kept = if (kind == "EXPENSE" && parentId == null) group else SpendGroup.Variable
+            db.categoryQueries.create(clean, kind, parentId, color, icon, kept.dbName)
             db.categoryQueries.lastId().executeAsOne()
         }
     }
@@ -720,6 +728,20 @@ class Ledger(private val db: TrackchingDatabase) {
                     ),
                 )
             } to payments.map { ReviewPayment(it.iou_id, it.occurred_at, Paid(it.principal_centavos, it.interest_centavos)) }
+        }
+
+    /** P6-14: a main expense category's group. Null for a subcategory or an income category, which have none. */
+    fun categoryGroup(id: Long): SpendGroup? = db.categoryQueries.groupOf(id).executeAsOneOrNull()?.let { SpendGroup.of(it) }
+
+    /** P6-14: puts a main expense category in a group. Does nothing for other categories. */
+    fun setCategoryGroup(id: Long, group: SpendGroup) {
+        if (categoryGroup(id) != null) db.categoryQueries.setGroup(group.dbName, id)
+    }
+
+    /** P6-14: every main expense category's group. Re-sent when one changes. */
+    fun categoryGroups(): Flow<Map<Long, SpendGroup>> =
+        db.categoryQueries.groups().asFlow().mapToList(Dispatchers.Default).map { rows ->
+            rows.associate { it.id to SpendGroup.of(it.spend_group) }
         }
 
     /** An event's spending per main category, largest first. */
@@ -1421,7 +1443,7 @@ class Ledger(private val db: TrackchingDatabase) {
             AccountBackup(it.id, it.name, it.type, it.color, it.starting_centavos, it.archived, it.sort_order, it.due_day, it.minimum_centavos)
         },
         categories = db.categoryQueries.backupAll().executeAsList().map {
-            CategoryBackup(it.id, it.name, it.kind, it.parent_id, it.color, it.sort_order, it.icon)
+            CategoryBackup(it.id, it.name, it.kind, it.parent_id, it.color, it.sort_order, it.icon, it.spend_group)
         },
         events = db.eventQueries.backupAll().executeAsList().map {
             EventBackup(it.id, it.name, it.start_date, it.end_date, it.repeat_every, it.repeat_unit, it.occasional)
@@ -1472,7 +1494,7 @@ class Ledger(private val db: TrackchingDatabase) {
                 )
             }
             file.categories.forEach {
-                db.categoryQueries.backupInsert(it.id, it.name, it.kind, it.parentId, it.color, it.sortOrder, it.icon)
+                db.categoryQueries.backupInsert(it.id, it.name, it.kind, it.parentId, it.color, it.sortOrder, it.icon, SpendGroup.of(it.group).dbName)
             }
             file.events.forEach {
                 db.eventQueries.restore(it.id, it.name, it.startDate, it.endDate, it.repeatEvery, it.repeatUnit, it.occasional)

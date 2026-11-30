@@ -8,6 +8,7 @@ class StarterCategory(
     val kind: String, // "EXPENSE" or "INCOME"
     val color: Long,
     val subs: List<Pair<String, Long>> = emptyList(),
+    val group: SpendGroup = SpendGroup.Variable, // P6-14: for expense mains
 )
 
 /** Everything setup offers, expenses first. All ticked to start with. */
@@ -23,6 +24,7 @@ val StarterCategories: List<StarterCategory> = listOf(
     StarterCategory(
         "Bills & Utilities", "EXPENSE", 0xFF7B5CD6,
         listOf("Mobile load" to 0xFF7B5CD6),
+        group = SpendGroup.Fixed,
     ),
     StarterCategory("Salary", "INCOME", 0xFF1B8A3A),
     StarterCategory("Allowance", "INCOME", 0xFF3A9D6B),
@@ -43,10 +45,10 @@ fun TrackchingDatabase.seedCategories(picked: List<StarterCategory>) {
     transaction {
         var order = 0L
         picked.forEach { main ->
-            categoryQueries.insert(main.name, main.kind, null, main.color, order++)
+            categoryQueries.insert(main.name, main.kind, null, main.color, order++, main.group.dbName)
             val parentId = categoryQueries.lastId().executeAsOne()
             main.subs.forEach { (name, color) ->
-                categoryQueries.insert(name, main.kind, parentId, color, order++)
+                categoryQueries.insert(name, main.kind, parentId, color, order++, SpendGroup.Variable.dbName)
             }
         }
     }

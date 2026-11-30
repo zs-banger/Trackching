@@ -23,14 +23,20 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** P4-14: tap a category to rename it, or go on to delete it (DeleteCategorySheet keeps its rules). */
+/**
+ * P4-14: tap a category to rename it, or go on to delete it (DeleteCategorySheet keeps its rules).
+ * P6-14: a main expense category can change its group here too.
+ */
 @Composable
 fun EditCategorySheet(ledger: Ledger, categoryId: Long, name: String, onDelete: () -> Unit, onDismiss: () -> Unit) {
     val c = TrackchingTheme.colors
     var typed by remember(categoryId) { mutableStateOf(name) }
     var error by remember { mutableStateOf<String?>(null) }
     var saved by remember { mutableStateOf(false) }
-    val canSave = !saved && typed.trim().isNotEmpty() && typed.trim() != name
+    val startGroup = remember(categoryId) { ledger.categoryGroup(categoryId) } // null: no group to pick
+    var group by remember(categoryId) { mutableStateOf(startGroup) }
+    val renamed = typed.trim() != name
+    val canSave = !saved && typed.trim().isNotEmpty() && (renamed || group != startGroup)
 
     TrackchingSheet(title = "Edit \"$name\"", onDismiss = onDismiss) { close ->
         Column(
@@ -48,11 +54,17 @@ fun EditCategorySheet(ledger: Ledger, categoryId: Long, name: String, onDelete: 
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            group?.let { picked ->
+                Text("GROUP", color = c.ink2, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                GroupPicker(picked, onPick = { group = it })
+            }
+
             OffsetBlock(
                 Modifier.fillMaxWidth().clickable(enabled = canSave, role = Role.Button) {
                     if (saved) return@clickable
                     try {
-                        ledger.renameCategory(categoryId, typed)
+                        if (renamed) ledger.renameCategory(categoryId, typed)
+                        group?.let { if (it != startGroup) ledger.setCategoryGroup(categoryId, it) }
                         saved = true
                         close()
                     } catch (e: IllegalArgumentException) {

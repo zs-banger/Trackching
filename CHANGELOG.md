@@ -14,6 +14,7 @@ and versions follow [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATC
 - Month in review, in both Reports sheets: last month on one screen, with ‹ › for other months. Income, expenses, net and savings rate against the month before, the top 5 categories, the biggest expense, the busiest day, interest earned and paid, and what was lent, borrowed and paid back on IOUs.
 - Interest record, in the IOUs Reports sheet: interest earned and paid this year and all time, then month by month. Tap a month to see each one and where it came from (the bank, the card or the person).
 - A screen for each category: tap one on Categories to see what you spent (or earned) on it in a period, with the change against last month, its subcategories with a donut, and the last 6 months as bars with the average. Tap a subcategory or a bar to see those transactions. Edit is now the ✎ on that screen.
+- Category groups: each main expense category is Variable, Fixed or Non-monthly, so you can see how much of your spending you can change. Categories shows each group with its total and share of all spending. Pick the group when you add or edit a category. Your existing categories start as Variable, and new installs put Bills & Utilities under Fixed.
 
 ### Changed
 - The app download is much smaller. Code shrinking, turned off in 1.0.1 after a launch crash, is back on with that crash fixed.

@@ -9,8 +9,8 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** Bump this when the file layout changes. Older apps then refuse newer files. 2: repeat rules (P3-1). 4: IOUs (P3-5). 5: repeating events (P3-4). 6: occasional events (P3-19). 7: IOUs that paid for something (P3-8). 8: installments (P3-17). 9: credit accounts' due day and minimum (P3-12). 10: card plans (P3-15). 11: notes on transactions and repeats (P4-6). 12: transfer fees (P4-21). 13: daily interest (P4-22). */
-const val BackupFormat = 13
+/** Bump this when the file layout changes. Older apps then refuse newer files. 2: repeat rules (P3-1). 4: IOUs (P3-5). 5: repeating events (P3-4). 6: occasional events (P3-19). 7: IOUs that paid for something (P3-8). 8: installments (P3-17). 9: credit accounts' due day and minimum (P3-12). 10: card plans (P3-15). 11: notes on transactions and repeats (P4-6). 12: transfer fees (P4-21). 13: daily interest (P4-22). 14: category groups (P6-14). */
+const val BackupFormat = 14
 
 @Serializable
 data class BackupFile(
@@ -51,6 +51,7 @@ data class AccountBackup(
 data class CategoryBackup(
     val id: Long, val name: String, val kind: String, val parentId: Long?,
     val color: Long, val sortOrder: Long, val icon: String,
+    val group: String = "VARIABLE", // P6-14, format 14. Older files give Variable.
 )
 
 @Serializable
