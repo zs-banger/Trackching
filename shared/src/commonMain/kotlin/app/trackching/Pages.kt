@@ -78,7 +78,7 @@ fun Wordmark(modifier: Modifier = Modifier) {
             withStyle(SpanStyle(color = c.orange)) { append("CHING") }
         },
         modifier = modifier.semantics { contentDescription = "Trackching" },
-        fontSize = 26.sp,
+        fontSize = 32.sp,
         fontFamily = TrackchingTheme.fonts.condensed,
         fontWeight = FontWeight.ExtraBold,
     )

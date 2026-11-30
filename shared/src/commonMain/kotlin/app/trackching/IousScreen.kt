@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,7 +45,6 @@ fun IousScreen(
     ledger: Ledger,
     today: LocalDate,
     onOpenPerson: (PersonLine, IouKind) -> Unit,
-    onOpenDueSoon: () -> Unit,
     onNew: (IouKind) -> Unit,
     onOpenIou: (Long) -> Unit = {},
     onOpenCredit: (Long) -> Unit = {},
@@ -73,11 +71,6 @@ fun IousScreen(
             ) {
                 IouKind.entries.forEach { k ->
                     TabCard(k.tabLabel(), totals[k] ?: 0L, selected = k == kind, onClick = { kind = k; showSettled = false }, Modifier.weight(1f))
-                }
-            }
-            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.CenterEnd) {
-                TextButton(onClick = onOpenDueSoon) {
-                    Text("DUE SOON ›", color = c.orangeInk, fontWeight = FontWeight.Bold)
                 }
             }
         }
