@@ -60,15 +60,8 @@ fun CategoriesScreen(ledger: Ledger, onLog: () -> Unit) {
                 options = listOf("EXPENSE", "INCOME"),
                 selected = kind,
                 onSelect = { kind = it },
-                label = { it },
+                label = { if (it == "EXPENSE") "EXPENSES" else it }, // the value stays the database's kind
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-            )
-            // P3-8: money people lend, borrow or leave with you isn't spending or income.
-            Text(
-                "Borrowing, lending and holding money aren't categories. They live in IOUs.",
-                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-                color = c.ink2,
-                fontSize = 13.sp,
             )
         }
         if (nothingLogged(groups)) {

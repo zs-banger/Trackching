@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -26,11 +27,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.trackching.db.History
 import kotlinx.datetime.TimeZone
+import org.jetbrains.compose.resources.painterResource
+import trackching.shared.generated.resources.Res
+import trackching.shared.generated.resources.ic_filter
 import kotlinx.datetime.todayIn
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
@@ -68,6 +73,8 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
     val today = Clock.System.todayIn(zone)
     var period by rememberSaveable { mutableStateOf(Period.ThisMonth) }
     var tab by rememberSaveable { mutableStateOf(startTab) }
+    var filtersOpen by rememberSaveable { mutableStateOf(false) } // v59: the funnel shows the period chip
+    var pickingPeriod by remember { mutableStateOf(false) }
 
     val range = fixed?.let { it.from to it.until } ?: periodRange(period, today, zone)
     val running = fixed?.running ?: period.running
@@ -106,24 +113,43 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
         if (onBack != null) item { BackLink(backTo, onBack) }
         if (title != null) item { StickerTitle(title) }
         if (header != null) item { header() }
-        // P4-7: the type tabs come first, under the title.
+        // P4-7: the type tabs come first, under the title. v59: the filter button ends the row.
         item {
-            SegmentedTabs(
-                options = TypeTab.entries,
-                selected = tab,
-                onSelect = { tab = it },
-                label = { it.label },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+            Column {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SegmentedTabs(
+                        options = TypeTab.entries,
+                        selected = tab,
+                        onSelect = { tab = it },
+                        label = { it.label },
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (fixed == null) FilterButton(open = filtersOpen, onClick = { filtersOpen = !filtersOpen })
+                }
+                if (fixed == null && filtersOpen) {
+                    // Account, category and event filters join this row in v1.1 (P6-1).
+                    Row(Modifier.padding(horizontal = 16.dp)) {
+                        PeriodChip(period.label, onClick = { pickingPeriod = true })
+                    }
+                }
+            }
         }
         item {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 FlowCard(flow, running, onPickTab = { tab = it }) {
-                    if (fixed == null) {
-                        PeriodChips(period, onSelect = { period = it })
-                    } else {
-                        Text(fixed.title.uppercase(), color = c.ink2, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    }
+                    Text(
+                        fixed?.title ?: period.label,
+                        Modifier.fillMaxWidth(),
+                        color = c.ink,
+                        fontSize = 15.sp,
+                        fontFamily = TrackchingTheme.fonts.condensed,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
                 }
                 BoxedSection("History") {
                     if (days.isEmpty()) {
@@ -153,6 +179,49 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
             }
         }
     }
+    if (pickingPeriod) {
+        PeriodSheet(period, onSelect = { period = it }, onDismiss = { pickingPeriod = false })
+    }
+}
+
+/** The funnel at the end of the type tabs (v59). Blue with an orange edge while the filter row is open. */
+@Composable
+private fun FilterButton(open: Boolean, onClick: () -> Unit) {
+    val c = TrackchingTheme.colors
+    Box(
+        Modifier
+            .padding(end = 4.dp, bottom = 3.dp)
+            .then(if (open) Modifier.offsetShadow(c.orange, x = 4.dp, y = 3.dp) else Modifier)
+            .background(if (open) c.blue else c.field)
+            .clickable(role = Role.Button, onClickLabel = if (open) "Hide filters" else "Show filters", onClick = onClick)
+            .size(44.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(Res.drawable.ic_filter),
+            contentDescription = "Filters",
+            tint = if (open) c.onBlue else c.ink,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+/** "THIS MONTH ▾": the period, picked from a sheet (v59). Always on, so it's always blue. */
+@Composable
+private fun PeriodChip(label: String, onClick: () -> Unit) {
+    val c = TrackchingTheme.colors
+    Text(
+        "${label.uppercase()} ▾",
+        Modifier
+            .padding(end = 4.dp, bottom = 3.dp)
+            .background(c.blue)
+            .clickable(role = Role.Button, onClickLabel = "Change the period", onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        color = c.onBlue,
+        fontSize = 15.sp,
+        fontFamily = TrackchingTheme.fonts.condensed,
+        fontWeight = FontWeight.Bold,
+    )
 }
 
 /** A day inside the History box: "TODAY" and the day's net. */

@@ -48,13 +48,13 @@ internal fun ChartsSampler() {
         verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
         ChartCard(
-            "Income", "vs expenses",
+            "Income vs expenses",
             legend = listOf(LegendItem(c.income, "Income"), LegendItem(c.expense, "Expenses"), LegendItem(c.orange, "Net")),
             note = "* So far, still running",
         ) {
             UpDownChart(sampleMonths, selected = selected, onSelect = { selected = it })
         }
-        ChartCard("Balance", "over time") {
+        ChartCard("Balance over time") {
             LineChart(
                 xLabels = listOf("Sep", "Oct", "Nov"),
                 lines = listOf(

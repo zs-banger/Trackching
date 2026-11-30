@@ -2,13 +2,13 @@ package app.trackching
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -19,22 +19,40 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Today, This month, Last month, This year, All time. One is always picked. */
+/** Today, This month, Last month, This year, All time, from the period chip under Transactions' filter (v59). */
 @Composable
-fun PeriodChips(selected: Period, onSelect: (Period) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Period.entries.forEach { p ->
-            Chip(p.label, selected = p == selected, onClick = { onSelect(p) })
+fun PeriodSheet(selected: Period, onSelect: (Period) -> Unit, onDismiss: () -> Unit) {
+    val c = TrackchingTheme.colors
+    TrackchingSheet(title = "Period", onDismiss = onDismiss) { close ->
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Period.entries.forEach { p ->
+                val on = p == selected
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .selectable(selected = on, role = Role.RadioButton) { onSelect(p); close() }
+                        .padding(horizontal = 6.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        p.label.uppercase(),
+                        Modifier.weight(1f),
+                        color = if (on) c.orangeInk else c.ink,
+                        fontSize = 17.sp,
+                        fontFamily = TrackchingTheme.fonts.condensed,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (on) Text("✓", color = c.orangeInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+                HorizontalDivider(color = c.line)
+            }
         }
     }
 }
 
 /**
- * The Flow summary, in a box (P4-7): count and Net, Income and Expenses tiles, then Savings rate and Adjustments.
- * Tapping a tile picks the matching tab. `top` goes first inside the box, like Transactions' period chips.
+ * The Flow summary, in a box (P4-7): count and Net in an orange bar, Income and Expenses tiles, then Savings rate and Adjustments.
+ * Tapping a tile picks the matching tab. `top` goes first inside the box, like Transactions' period line.
  */
 @Composable
 fun FlowCard(
@@ -46,20 +64,27 @@ fun FlowCard(
     top: @Composable () -> Unit = {},
 ) {
     val c = TrackchingTheme.colors
-    BoxedSection("Flow", modifier, second = "summary") {
+    BoxedSection("Flow summary", modifier) {
         top()
-        // N transactions · Net
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            Text(
-                "${flow.count} ${if (flow.count == 1) "transaction" else "transactions"}" + if (onOpenAll != null) " ›" else "",
-                Modifier.weight(1f).then(if (onOpenAll != null) Modifier.clickable(role = Role.Button, onClick = onOpenAll) else Modifier),
-                color = c.ink2,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Column(horizontalAlignment = Alignment.End) {
-                Text("NET", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                AmountText(flow.net, kindOfNet(flow.net), color = colorOfNet(flow.net), fontSize = 26.sp)
+        // N transactions · Net, as a money highlight: an orange block with a blue edge and dark text (v59)
+        OffsetBlock(
+            Modifier.fillMaxWidth().then(if (onOpenAll != null) Modifier.clickable(role = Role.Button, onClick = onOpenAll) else Modifier),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    "${flow.count} ${if (flow.count == 1) "transaction" else "transactions"}".uppercase() + if (onOpenAll != null) " ›" else "",
+                    Modifier.weight(1f),
+                    color = c.onOrange,
+                    fontSize = 15.sp,
+                    fontFamily = TrackchingTheme.fonts.condensed,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+                AmountText(flow.net, kindOfNet(flow.net), color = c.onOrange, fontSize = 24.sp)
             }
         }
 
@@ -131,14 +156,4 @@ private fun kindOfNet(net: Long) = when {
     net < 0 -> AmountKind.Expense
     net > 0 -> AmountKind.Income
     else -> AmountKind.Transfer
-}
-
-@Composable
-private fun colorOfNet(net: Long): Color {
-    val c = TrackchingTheme.colors
-    return when {
-        net < 0 -> c.expense
-        net > 0 -> c.income
-        else -> c.ink
-    }
 }
