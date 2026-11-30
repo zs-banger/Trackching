@@ -1,9 +1,11 @@
 package app.trackching
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /**
  * P6-8: whether this build can check GitHub for a newer version. Android only: the iPhone web
@@ -23,8 +25,15 @@ const val LatestReleaseUrl = "https://api.github.com/repos/zs-banger/Trackching/
 /** Checks at most once a day. */
 const val UpdateCheckEveryMillis = 24L * 60 * 60 * 1000
 
-/** A release on GitHub: its version without the "v" (1.1.0), and its page. */
-data class Release(val version: String, val pageUrl: String)
+/**
+ * A release on GitHub: its version without the "v" (1.1.0), its page, its notes (the CHANGELOG entry the
+ * release workflow puts there), and the size of its `trackching-X.Y.Z.apk` in bytes. Null size: no APK
+ * with that name, so there's nothing to download and no UPDATE box (P6-9).
+ */
+data class Release(val version: String, val pageUrl: String, val notes: String = "", val apkSize: Long? = null)
+
+/** The APK's name on a release. The release workflow names it this way, and the app finds it by this name. */
+fun apkName(version: String): String = "trackching-$version.apk"
 
 /** What a check found. */
 sealed interface UpdateResult {
@@ -74,13 +83,64 @@ fun updateCheckDue(lastCheck: Long?, now: Long): Boolean =
 private val lenient = Json { ignoreUnknownKeys = true }
 
 /** Reads GitHub's reply: the tag and the release page. Null when it isn't what we expect. */
-fun parseLatestRelease(body: String): Release? {
-    val json = runCatching { lenient.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
+fun parseLatestRelease(body: String): Release? = runCatching { readRelease(body) }.getOrNull()
+
+/** Throws when a field has an unexpected shape (an object where text should be); [parseLatestRelease] turns that into null. */
+private fun readRelease(body: String): Release? {
+    val json = lenient.parseToJsonElement(body) as? JsonObject ?: return null
     val tag = json["tag_name"]?.jsonPrimitive?.contentOrNull ?: return null
     val page = json["html_url"]?.jsonPrimitive?.contentOrNull ?: return null
     if (versionNumbers(tag) == null) return null
-    return Release(tag.trim().removePrefix("v").removePrefix("V"), page)
+    val version = tag.trim().removePrefix("v").removePrefix("V")
+    val notes = json["body"]?.jsonPrimitive?.contentOrNull ?: ""
+    val apk = (json["assets"] as? JsonArray)?.firstNotNullOfOrNull { asset ->
+        (asset as? JsonObject)?.takeIf { it["name"]?.jsonPrimitive?.contentOrNull == apkName(version) }
+    }
+    val size = apk?.get("size")?.jsonPrimitive?.longOrNull
+    return Release(version, page, notes, size)
 }
+
+/**
+ * P6-9: the update Home should show, from what the check saved ([settings], the `updates_` keys), or null.
+ * Shows only when Check for updates is on, the version is newer than [installed], it has an APK,
+ * and Later wasn't tapped for this version (Later on 1.1.0 still shows 1.2.0).
+ */
+fun updateToShow(settings: Map<String, String>, installed: String): Release? {
+    if (settings["updates_check"] == "false") return null
+    val latest = settings["updates_latest"] ?: return null
+    if (!isNewer(latest, installed)) return null
+    val size = settings["updates_apk_size"]?.toLongOrNull() ?: return null
+    val later = settings["updates_later"]?.takeIf { it.isNotBlank() }
+    if (later != null && !isNewer(latest, later)) return null
+    return Release(latest, settings["updates_page"] ?: return null, settings["updates_notes"] ?: "", size)
+}
+
+/** "3.1 MB", or "850 KB" under a megabyte. Megabytes of 1,000,000 bytes, like Android's own Files app. */
+fun downloadSize(bytes: Long): String {
+    if (bytes < 1_000_000) return "${(bytes + 500) / 1_000} KB"
+    val tenths = (bytes + 50_000) / 100_000
+    return "${tenths / 10}.${tenths % 10} MB"
+}
+
+/** One line of release notes: a "### Added" heading, or a "- " item shown with a bullet. */
+data class NoteLine(val text: String, val heading: Boolean)
+
+/** P6-9: the CHANGELOG entry as lines for the What's new sheet. Markdown headings and dashes become plain text. */
+fun noteLines(notes: String): List<NoteLine> = notes.lines().map { it.trim() }.filter { it.isNotEmpty() }.map { line ->
+    when {
+        line.startsWith("#") -> NoteLine(line.trimStart('#').trim(), heading = true)
+        line.startsWith("- ") || line.startsWith("* ") -> NoteLine("• " + line.drop(2).trim(), heading = false)
+        else -> NoteLine(line, heading = false)
+    }
+}
+
+/** P6-9, Dev app only: a made-up update, so the UPDATE box can be tried without going online. */
+val FakeRelease = Release(
+    version = "99.0.0",
+    pageUrl = "$PublicCodeUrl/releases",
+    notes = "### Added\n- A made-up feature, to try the UPDATE box.\n\n### Fixed\n- A made-up fix.",
+    apkSize = 3_145_728,
+)
 
 /**
  * Checks GitHub now and remembers what it found. A failed check isn't remembered,
@@ -88,6 +148,6 @@ fun parseLatestRelease(body: String): Release? {
  */
 suspend fun checkForUpdate(ledger: Ledger, installed: String, now: Long): UpdateResult {
     val release = fetchLatestRelease()?.let(::parseLatestRelease) ?: return UpdateResult.Failed
-    ledger.setUpdateChecked(now, release.version)
+    ledger.setUpdateChecked(now, release)
     return if (isNewer(release.version, installed)) UpdateResult.Newer(release) else UpdateResult.Latest(installed)
 }

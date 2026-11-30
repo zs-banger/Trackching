@@ -1490,13 +1490,34 @@ class Ledger(private val db: TrackchingDatabase) {
     /** P6-8: when the last good check was, in epoch milliseconds. Null if never. */
     fun lastUpdateCheck(): Long? = db.settingQueries.get("updates_checked_at").executeAsOneOrNull()?.toLongOrNull()
 
-    /** P6-8: the newest version GitHub had at the last good check, like "1.1.0". Home's UPDATE box (P6-9) reads it. */
+    /** P6-8: the newest version GitHub had at the last good check, like "1.1.0". */
     fun latestVersion(): String? = db.settingQueries.get("updates_latest").executeAsOneOrNull()
 
-    fun setUpdateChecked(at: Long, latest: String) {
+    /** P6-8, P6-9: remembers a good check and what it found. A new version clears nothing else, so Later still counts. */
+    fun setUpdateChecked(at: Long, latest: Release) {
         db.transaction {
             db.settingQueries.put("updates_checked_at", at.toString())
-            db.settingQueries.put("updates_latest", latest)
+            db.settingQueries.put("updates_latest", latest.version)
+            db.settingQueries.put("updates_page", latest.pageUrl)
+            db.settingQueries.put("updates_notes", latest.notes)
+            db.settingQueries.put("updates_apk_size", latest.apkSize?.toString() ?: "")
+        }
+    }
+
+    /** P6-9: the `updates_` settings, re-sent whenever one changes, so Home's UPDATE box shows up right after a check. */
+    fun updateSettings(): Flow<Map<String, String>> =
+        db.settingQueries.updateSettings().asFlow().mapToList(Dispatchers.Default).map { rows -> rows.associate { it.key to it.value_ } }
+
+    /** P6-9: Later on the UPDATE box. Hidden until a version newer than [version] is out. */
+    fun updateLater(version: String) {
+        db.settingQueries.put("updates_later", version)
+    }
+
+    /** P6-9, Dev app only: saves [FakeRelease] as if GitHub had it, and forgets Later. */
+    fun fakeUpdate(at: Long) {
+        db.transaction {
+            setUpdateChecked(at, FakeRelease)
+            db.settingQueries.put("updates_later", "")
         }
     }
 

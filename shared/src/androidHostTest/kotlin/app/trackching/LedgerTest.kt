@@ -2359,8 +2359,25 @@ class LedgerTest {
     fun aGoodCheckIsRemembered() {
         assertNull(ledger.lastUpdateCheck())
         assertNull(ledger.latestVersion())
-        ledger.setUpdateChecked(at = 1_700_000_000_000, latest = "1.1.0")
+        ledger.setUpdateChecked(at = 1_700_000_000_000, latest = Release("1.1.0", "https://x", "### Added", 3_000_000))
         assertEquals(1_700_000_000_000, ledger.lastUpdateCheck())
         assertEquals("1.1.0", ledger.latestVersion())
+    }
+
+    @Test
+    fun homeSeesTheUpdateAndLaterHidesIt() { // P6-9
+        ledger.setUpdateChecked(at = 1, latest = Release("1.1.0", "https://x", "### Added", 3_000_000))
+        val saved = runBlocking { ledger.updateSettings().first() }
+        assertEquals(Release("1.1.0", "https://x", "### Added", 3_000_000), updateToShow(saved, "1.0.3"))
+
+        ledger.updateLater("1.1.0")
+        assertNull(updateToShow(runBlocking { ledger.updateSettings().first() }, "1.0.3"))
+    }
+
+    @Test
+    fun aFakeUpdateShowsEvenAfterLater() { // P6-9, Dev app
+        ledger.updateLater("99.0.0")
+        ledger.fakeUpdate(at = 1)
+        assertEquals(FakeRelease, updateToShow(runBlocking { ledger.updateSettings().first() }, "1.0.3-dev"))
     }
 }

@@ -14,9 +14,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,6 +43,7 @@ fun HomeScreen(
     onOpenAccounts: () -> Unit,
     onOpenEvent: (Long) -> Unit,
     onOpenTxn: (Long) -> Unit,
+    version: String = "", // P6-9: the installed version, to tell whether an update is newer
 ) {
     val zone = remember { TimeZone.currentSystemDefault() }
     val today = Clock.System.todayIn(zone)
@@ -50,6 +54,11 @@ fun HomeScreen(
     val loadedExpenses by remember(ledger) { ledger.eventExpenses() }.collectAsState(initial = null)
     val loadedRuns by remember(ledger) { ledger.allRuns() }.collectAsState(initial = null)
     val loadedHistory by remember(ledger) { ledger.history() }.collectAsState(initial = null)
+    // P6-9: re-sent when a check finds something, Later is tapped, or the switch changes.
+    val updateSettings by remember(ledger) { ledger.updateSettings() }.collectAsState(initial = emptyMap())
+    val update = remember(updateSettings, version) { updateToShow(updateSettings, version) }
+    var readingNotes by remember { mutableStateOf(false) }
+    val uri = LocalUriHandler.current
 
     // Wait for everything, so no section flashes "empty" or ₱ 0.00 while loading.
     val balances = loadedBalances ?: return
@@ -71,6 +80,17 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         TotalBalance(totalBalance(balances), onOpenAccounts)
+
+        if (update != null) {
+            UpdateBox(
+                update,
+                onWhatsNew = { readingNotes = true },
+                onLater = { ledger.updateLater(update.version) },
+                // Until P6-10 downloads it in the app, the release page has the APK.
+                onDownload = { uri.openUri(update.pageUrl) },
+            )
+            if (readingNotes) WhatsNewSheet(update, onDismiss = { readingNotes = false })
+        }
 
         BoxedSection("What's up!") {
             if (active.isEmpty()) {
@@ -100,6 +120,53 @@ fun HomeScreen(
             }
             todays.forEach { row ->
                 TxnRow(row, onClick = { onOpenTxn(row.id) })
+            }
+        }
+    }
+}
+
+/** P6-9: a new version is out. What's new, Later (until the next version), or Download. */
+@Composable
+private fun UpdateBox(update: Release, onWhatsNew: () -> Unit, onLater: () -> Unit, onDownload: () -> Unit) {
+    val c = TrackchingTheme.colors
+    BoxedSection("Update") {
+        Column {
+            Text("Trackching ${update.version} is out", color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "${downloadSize(update.apkSize ?: 0)} download. Turn off update checks in Settings › About.",
+                color = c.ink2,
+                fontSize = 13.sp,
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StickerAction("What's new", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onWhatsNew)
+            StickerAction("Later", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onLater)
+            StickerAction("Download", primary = true, modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onDownload)
+        }
+    }
+}
+
+/** P6-9: the release notes, which are the version's CHANGELOG entry. */
+@Composable
+private fun WhatsNewSheet(update: Release, onDismiss: () -> Unit) {
+    val c = TrackchingTheme.colors
+    val lines = remember(update.notes) { noteLines(update.notes) }
+    TrackchingSheet(title = "What's new in ${update.version}", onDismiss = onDismiss) { _ ->
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (lines.isEmpty()) {
+                Text("No notes for this version. Its GitHub page may have more.", color = c.ink2, fontSize = 15.sp)
+            }
+            lines.forEach { line ->
+                Text(
+                    line.text,
+                    modifier = if (line.heading) Modifier.padding(top = 6.dp) else Modifier,
+                    color = if (line.heading) c.ink else c.ink2,
+                    fontSize = 15.sp,
+                    fontWeight = if (line.heading) FontWeight.Bold else FontWeight.Normal,
+                )
             }
         }
     }

@@ -17,5 +17,9 @@ DELETE FROM setting;
 countAll:
 SELECT COUNT(*) FROM setting;
 
+-- P6-8, P6-9: everything the update check saved, for Home's UPDATE box. Re-sent when one changes.
+updateSettings:
+SELECT key, value FROM setting WHERE key LIKE 'updates%';
+
 backupAll:
 SELECT * FROM setting ORDER BY key;
