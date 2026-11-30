@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -190,10 +191,12 @@ private fun FilterButton(open: Boolean, onClick: () -> Unit) {
     val c = TrackchingTheme.colors
     Box(
         Modifier
+            // Phase 5 audit #8: the tap area is the whole 48 dp, edge included. The drawing stays 44 dp.
+            .clickable(role = Role.Button, onClickLabel = if (open) "Hide filters" else "Show filters", onClick = onClick)
+            .minimumInteractiveComponentSize()
             .padding(end = 4.dp, bottom = 3.dp)
             .then(if (open) Modifier.offsetShadow(c.orange, x = 4.dp, y = 3.dp) else Modifier)
             .background(if (open) c.blue else c.field)
-            .clickable(role = Role.Button, onClickLabel = if (open) "Hide filters" else "Show filters", onClick = onClick)
             .size(44.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -213,9 +216,11 @@ private fun PeriodChip(label: String, onClick: () -> Unit) {
     Text(
         "${label.uppercase()} ▾",
         Modifier
+            // Phase 5 audit #8: at least 48 dp tall to tap. The chip draws the same, centred in it.
+            .clickable(role = Role.Button, onClickLabel = "Change the period", onClick = onClick)
+            .minimumInteractiveComponentSize()
             .padding(end = 4.dp, bottom = 3.dp)
             .background(c.blue)
-            .clickable(role = Role.Button, onClickLabel = "Change the period", onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         color = c.onBlue,
         fontSize = 15.sp,
