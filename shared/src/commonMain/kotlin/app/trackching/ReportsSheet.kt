@@ -69,8 +69,8 @@ private fun ReportCard(title: String, subtitle: String, badge: Int = 0, onClick:
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title.uppercase(), color = c.ink, fontSize = 20.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
-                Text(subtitle, color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Tag(title) // v59: a report's name is a header, so it gets the blue tag
+                Text(subtitle, Modifier.padding(top = 6.dp), color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
             if (badge > 0) Badge { Text("$badge") }
             Text("›", color = c.orangeInk, fontSize = 24.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)

@@ -33,7 +33,7 @@ fun PeriodChips(selected: Period, onSelect: (Period) -> Unit, modifier: Modifier
 }
 
 /**
- * The Flow summary, in a box (P4-7): count and Net, Income and Expenses tiles, then Savings rate and Adjustments.
+ * The Flow summary, in a box (P4-7): count and Net in an orange bar, Income and Expenses tiles, then Savings rate and Adjustments.
  * Tapping a tile picks the matching tab. `top` goes first inside the box, like Transactions' period chips.
  */
 @Composable
@@ -48,18 +48,25 @@ fun FlowCard(
     val c = TrackchingTheme.colors
     BoxedSection("Flow summary", modifier) {
         top()
-        // N transactions · Net
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            Text(
-                "${flow.count} ${if (flow.count == 1) "transaction" else "transactions"}" + if (onOpenAll != null) " ›" else "",
-                Modifier.weight(1f).then(if (onOpenAll != null) Modifier.clickable(role = Role.Button, onClick = onOpenAll) else Modifier),
-                color = c.ink2,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Column(horizontalAlignment = Alignment.End) {
-                Text("NET", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                AmountText(flow.net, kindOfNet(flow.net), color = colorOfNet(flow.net), fontSize = 26.sp)
+        // N transactions · Net, as a money highlight: an orange block with a blue edge and dark text (v59)
+        OffsetBlock(
+            Modifier.fillMaxWidth().then(if (onOpenAll != null) Modifier.clickable(role = Role.Button, onClick = onOpenAll) else Modifier),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    "${flow.count} ${if (flow.count == 1) "transaction" else "transactions"}".uppercase() + if (onOpenAll != null) " ›" else "",
+                    Modifier.weight(1f),
+                    color = c.onOrange,
+                    fontSize = 15.sp,
+                    fontFamily = TrackchingTheme.fonts.condensed,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+                AmountText(flow.net, kindOfNet(flow.net), color = c.onOrange, fontSize = 24.sp)
             }
         }
 
@@ -131,14 +138,4 @@ private fun kindOfNet(net: Long) = when {
     net < 0 -> AmountKind.Expense
     net > 0 -> AmountKind.Income
     else -> AmountKind.Transfer
-}
-
-@Composable
-private fun colorOfNet(net: Long): Color {
-    val c = TrackchingTheme.colors
-    return when {
-        net < 0 -> c.expense
-        net > 0 -> c.income
-        else -> c.ink
-    }
 }
