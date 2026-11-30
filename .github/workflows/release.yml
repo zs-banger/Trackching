@@ -13,12 +13,14 @@ jobs:
     name: Build and publish the release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # every tag, so the version check can read the last release
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
 
       - name: Check the tag, the version and the changelog
         run: |
@@ -36,6 +38,18 @@ jobs:
           if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
             echo "::error::CHANGELOG.md has no entry for $version"
             exit 1
+          fi
+          # Phase 5 audit #6: versionCode must go up, or updaters like Obtainium won't offer it,
+          # and a phone with a higher one can't install it at all.
+          code=$(sed -n 's/^ *versionCode = \([0-9]*\).*/\1/p' androidApp/build.gradle.kts)
+          previous=$(git describe --tags --abbrev=0 --match 'v*.*.*' "$GITHUB_REF_NAME^" 2>/dev/null || true)
+          if [ -n "$previous" ]; then
+            before=$(git show "$previous:androidApp/build.gradle.kts" | sed -n 's/^ *versionCode = \([0-9]*\).*/\1/p')
+            if [ "$code" -le "$before" ]; then
+              echo "::error::versionCode is $code, but $previous already used $before. Add 1 in androidApp/build.gradle.kts"
+              exit 1
+            fi
+            echo "versionCode $before ($previous) -> $code"
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
