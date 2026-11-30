@@ -17,7 +17,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -77,18 +85,42 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
     var filtersOpen by rememberSaveable { mutableStateOf(false) } // v59: the funnel shows the period chip
     var pickingPeriod by remember { mutableStateOf(false) }
 
+    // P6-1: search and the Account, Category and Event filters. Kept while the app is open, like the period.
+    var query by rememberSaveable { mutableStateOf("") }
+    var filterAccount by rememberSaveable { mutableStateOf<Long?>(null) }
+    var filterCategory by rememberSaveable { mutableStateOf<Long?>(null) }
+    var filterEvent by rememberSaveable { mutableStateOf<Long?>(null) }
+    var picking by remember { mutableStateOf<FilterKind?>(null) }
+    // The pickers' choices. Archived accounts can still be picked, marked as archived.
+    val accountRows by remember(ledger) { ledger.manageList() }.collectAsState(initial = emptyList())
+    val accountOptions = remember(accountRows) {
+        accountRows.map { FilterOption(it.id, if (it.archived != 0L) "${it.name} (archived)" else it.name) }
+    }
+    val categoryOptions = remember(ledger) {
+        (ledger.mainCategories("EXPENSE") + ledger.mainCategories("INCOME")).map { FilterOption(it.id, it.name) }
+    }
+    val eventRows by remember(ledger) { ledger.eventsWithTotals() }.collectAsState(initial = emptyList())
+    val eventOptions = remember(eventRows) { eventRows.map { FilterOption(it.id, it.name) } }
+    val filter = TxnFilter(query, filterAccount, filterCategory, filterEvent)
+    val inCategory by remember(ledger, filterCategory) { ledger.categoryTxnIds(filterCategory ?: -1) }.collectAsState(initial = emptyList())
+    val inEvent by remember(ledger, filterEvent) { ledger.eventTxnIds(filterEvent ?: -1) }.collectAsState(initial = emptyList())
+    val hidden = LocalAmountsHidden.current
+    val filtered = remember(rows, filter, inCategory, inEvent, hidden) {
+        applyFilter(rows, filter, inCategory.toSet(), inEvent.toSet(), hidden)
+    }
+
     val range = fixed?.let { it.from to it.until } ?: periodRange(period, today, zone)
     val running = fixed?.running ?: period.running
-    val inPeriod = remember(rows, range) { inRange(rows, range) }
+    val inPeriod = remember(filtered, range) { inRange(filtered, range) }
     val moves by remember(ledger) { ledger.paymentMoves() }.collectAsState(initial = emptyList())
-    val flow = remember(inPeriod, moves, range, account, event) {
+    val flow = remember(inPeriod, moves, range, account, event, filter) {
         val f = flowOf(inPeriod)
-        if (event != null) f // IOU payments are never tagged to an event
-        else iouMovesIn(moves, range, account).let { f.copy(debtPayments = it.debtPayments, handedBack = it.handedBack) }
+        if (event != null || !filter.keepsIouMoves) f // IOU payments are never tagged to an event, a category or a note
+        else iouMovesIn(moves, range, filter.accountId ?: account).let { f.copy(debtPayments = it.debtPayments, handedBack = it.handedBack) }
     }
     val tabRows = remember(inPeriod, tab) { rowsFor(tab, inPeriod) }
-    // P4-7: 20 at first; SEE MORE adds 20. Back to 20 when the tab or the period changes.
-    var showing by remember(tab, range) { mutableStateOf(HistoryPage) }
+    // P4-7: 20 at first; SEE MORE adds 20. Back to 20 when the tab, the period or a filter changes.
+    var showing by remember(tab, range, filter) { mutableStateOf(HistoryPage) }
     val (visible, more) = firstRows(tabRows, showing)
     val days = remember(visible) { groupByDay(visible, zone) }
 
@@ -129,12 +161,34 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
                         label = { it.label },
                         modifier = Modifier.weight(1f),
                     )
-                    if (fixed == null) FilterButton(open = filtersOpen, onClick = { filtersOpen = !filtersOpen })
+                    if (fixed == null) FilterButton(open = filtersOpen, active = filter.any, onClick = { filtersOpen = !filtersOpen })
                 }
                 if (fixed == null && filtersOpen) {
-                    // Account, category and event filters join this row in v1.1 (P6-1).
-                    Row(Modifier.padding(horizontal = 16.dp)) {
-                        PeriodChip(period.label, onClick = { pickingPeriod = true })
+                    // P6-1: search, then the period and the Account, Category and Event chips.
+                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        SearchField(query, onChange = { query = it })
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PeriodChip(period.label, onClick = { pickingPeriod = true })
+                            if (account == null) {
+                                FilterChip("Account", accountOptions.nameOf(filterAccount), onClick = { picking = FilterKind.Account })
+                            }
+                            FilterChip("Category", categoryOptions.nameOf(filterCategory), onClick = { picking = FilterKind.Category })
+                            if (event == null) {
+                                FilterChip("Event", eventOptions.nameOf(filterEvent), onClick = { picking = FilterKind.Event })
+                            }
+                            if (filter.any) {
+                                ClearChip(onClick = { // everything but the period
+                                    query = ""
+                                    filterAccount = null
+                                    filterCategory = null
+                                    filterEvent = null
+                                })
+                            }
+                        }
                     }
                 }
             }
@@ -154,7 +208,12 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
                 }
                 BoxedSection("History") {
                     if (days.isEmpty()) {
-                        Text("Nothing here for ${fixed?.title ?: period.label.lowercase()}.", color = c.ink2, fontSize = 15.sp)
+                        val what = fixed?.title ?: period.label.lowercase()
+                        Text(
+                            if (filter.any) "Nothing matches your search and filters for $what." else "Nothing here for $what.",
+                            color = c.ink2,
+                            fontSize = 15.sp,
+                        )
                     }
                     days.forEach { day ->
                         DayHeader(dayLabel(day.date, today), day.net)
@@ -183,11 +242,116 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
     if (pickingPeriod) {
         PeriodSheet(period, onSelect = { period = it }, onDismiss = { pickingPeriod = false })
     }
+    when (picking) {
+        FilterKind.Account -> FilterSheet("Account", accountOptions, filterAccount, { filterAccount = it }) { picking = null }
+        FilterKind.Category -> FilterSheet("Category", categoryOptions, filterCategory, { filterCategory = it }) { picking = null }
+        FilterKind.Event -> FilterSheet("Event", eventOptions, filterEvent, { filterEvent = it }) { picking = null }
+        null -> Unit
+    }
+}
+
+/** P6-1: which filter's picker is open. */
+private enum class FilterKind { Account, Category, Event }
+
+private fun List<FilterOption>.nameOf(id: Long?): String? = id?.let { wanted -> firstOrNull { it.id == wanted }?.name }
+
+/** P6-1: the search box. Words or an amount; ✕ clears it. */
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit) {
+    val c = TrackchingTheme.colors
+    OutlinedTextField(
+        value = query,
+        onValueChange = onChange,
+        placeholder = { Text("Search notes, categories, accounts, amounts") },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        trailingIcon = if (query.isEmpty()) null else {
+            {
+                Text(
+                    "✕",
+                    Modifier
+                        .clickable(role = Role.Button, onClickLabel = "Clear the search") { onChange("") }
+                        .minimumInteractiveComponentSize(),
+                    color = c.ink2,
+                    fontSize = 18.sp,
+                )
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** P6-1: "ACCOUNT ▾" until one is picked, then its name in blue, like the period chip. */
+@Composable
+private fun FilterChip(label: String, picked: String?, onClick: () -> Unit) {
+    val c = TrackchingTheme.colors
+    Text(
+        "${(picked ?: label).uppercase()} ▾",
+        Modifier
+            .clickable(role = Role.Button, onClickLabel = "Filter by ${label.lowercase()}", onClick = onClick)
+            .minimumInteractiveComponentSize()
+            .padding(end = 4.dp, bottom = 3.dp)
+            .background(if (picked != null) c.blue else c.field)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        color = if (picked != null) c.onBlue else c.ink,
+        fontSize = 15.sp,
+        fontFamily = TrackchingTheme.fonts.condensed,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+    )
+}
+
+/** P6-1: clears the search and the three filters, but not the period. */
+@Composable
+private fun ClearChip(onClick: () -> Unit) {
+    val c = TrackchingTheme.colors
+    Text(
+        "CLEAR",
+        Modifier
+            .clickable(role = Role.Button, onClickLabel = "Clear the search and filters", onClick = onClick)
+            .minimumInteractiveComponentSize()
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        color = c.orangeInk,
+        fontSize = 15.sp,
+        fontFamily = TrackchingTheme.fonts.condensed,
+        fontWeight = FontWeight.Bold,
+    )
+}
+
+/** P6-1: pick one account, main category or event, or All. Like the period sheet. */
+@Composable
+private fun FilterSheet(title: String, options: List<FilterOption>, selected: Long?, onSelect: (Long?) -> Unit, onDismiss: () -> Unit) {
+    val c = TrackchingTheme.colors
+    TrackchingSheet(title = title, onDismiss = onDismiss) { close ->
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp)) {
+            (listOf(FilterOption(-1, "All")) + options).forEach { option ->
+                val id = option.id.takeIf { it != -1L }
+                val on = id == selected
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .selectable(selected = on, role = Role.RadioButton) { onSelect(id); close() }
+                        .padding(horizontal = 6.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        option.name,
+                        Modifier.weight(1f),
+                        color = if (on) c.orangeInk else c.ink,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (on) Text("✓", color = c.orangeInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+                HorizontalDivider(color = c.line)
+            }
+        }
+    }
 }
 
 /** The funnel at the end of the type tabs (v59). Blue with an orange edge while the filter row is open. */
 @Composable
-private fun FilterButton(open: Boolean, onClick: () -> Unit) {
+private fun FilterButton(open: Boolean, active: Boolean = false, onClick: () -> Unit) {
     val c = TrackchingTheme.colors
     Box(
         Modifier
@@ -202,10 +366,12 @@ private fun FilterButton(open: Boolean, onClick: () -> Unit) {
     ) {
         Icon(
             painterResource(Res.drawable.ic_filter),
-            contentDescription = "Filters",
+            contentDescription = if (active) "Filters, some are on" else "Filters",
             tint = if (open) c.onBlue else c.ink,
             modifier = Modifier.size(22.dp),
         )
+        // P6-1: a dot while a search or filter is on, so a shorter list never looks like missing data.
+        if (active) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(9.dp).background(c.orange, CircleShape))
     }
 }
 
