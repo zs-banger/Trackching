@@ -55,7 +55,7 @@ fun IncomeVsExpensesScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         BackLink("Transactions", onBack)
-        Tag("Income", second = "vs expenses")
+        StickerTitle("Income vs Expenses", start = 0.dp)
         SegmentedTabs(
             options = Grouping.entries,
             selected = grouping,
@@ -63,7 +63,7 @@ fun IncomeVsExpensesScreen(
             label = { it.label },
         )
         ChartCard(
-            "Flow", "by ${grouping.unit}",
+            "Flow by ${grouping.unit}",
             legend = listOf(
                 LegendItem(c.income, "Income"),
                 LegendItem(c.expense, "Expenses"),

@@ -46,7 +46,7 @@ fun FlowCard(
     top: @Composable () -> Unit = {},
 ) {
     val c = TrackchingTheme.colors
-    BoxedSection("Flow", modifier, second = "summary") {
+    BoxedSection("Flow summary", modifier) {
         top()
         // N transactions · Net
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
