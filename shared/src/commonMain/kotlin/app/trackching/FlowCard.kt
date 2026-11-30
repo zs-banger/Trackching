@@ -55,6 +55,7 @@ fun PeriodSheet(selected: Period, onSelect: (Period) -> Unit, onDismiss: () -> U
 /**
  * The Flow summary, in a box (P4-7): count and Net in an orange bar, Income and Expenses tiles, then Savings rate and Adjustments.
  * Tapping a tile picks the matching tab. `top` goes first inside the box, like Transactions' period line.
+ * `vsIncome` and `vsExpenses` add a "▼ ₱ 420.00 vs Oct" chip to the tiles (P6-3); left out, there's none.
  */
 @Composable
 fun FlowCard(
@@ -63,6 +64,8 @@ fun FlowCard(
     onPickTab: (TypeTab) -> Unit,
     modifier: Modifier = Modifier,
     onOpenAll: (() -> Unit)? = null,
+    vsIncome: VsLastMonth? = null,
+    vsExpenses: VsLastMonth? = null,
     top: @Composable () -> Unit = {},
 ) {
     val c = TrackchingTheme.colors
@@ -98,8 +101,8 @@ fun FlowCard(
 
         // Income and Expenses tiles
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FlowTile("Income", flow.income, AmountKind.Income, c.income, Modifier.weight(1f)) { onPickTab(TypeTab.Income) }
-            FlowTile("Expenses", flow.expenses, AmountKind.Expense, c.expense, Modifier.weight(1f)) { onPickTab(TypeTab.Expenses) }
+            FlowTile("Income", flow.income, AmountKind.Income, c.income, vsIncome, Modifier.weight(1f)) { onPickTab(TypeTab.Income) }
+            FlowTile("Expenses", flow.expenses, AmountKind.Expense, c.expense, vsExpenses, Modifier.weight(1f)) { onPickTab(TypeTab.Expenses) }
         }
 
         // Savings rate and Adjustments
@@ -135,6 +138,7 @@ private fun FlowTile(
     centavos: Long,
     kind: AmountKind,
     color: Color,
+    vs: VsLastMonth?,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -148,6 +152,7 @@ private fun FlowTile(
     ) {
         Text("${label.uppercase()} ›", color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         AmountText(centavos, kind, color = color, fontSize = 18.sp)
+        if (vs != null) VsLastMonthText(vs, chip = true) // P6-3
     }
 }
 
