@@ -139,19 +139,20 @@ internal fun TabCard(label: String, total: Long, selected: Boolean, onClick: () 
     val c = TrackchingTheme.colors
     OffsetBlock(
         modifier.selectable(selected = selected, onClick = onClick, role = Role.Tab),
-        color = if (selected) c.orange else c.band,
-        edge = c.blue,
+        // v59: picked like every other tab, blue with an orange edge. Orange stays for money highlights.
+        color = if (selected) c.blue else c.band,
+        edge = if (selected) c.orange else Color.Transparent,
     ) {
         Column(Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
             Text(
                 label.uppercase(),
-                color = if (selected) c.onOrange else c.ink2,
+                color = if (selected) c.onBlue else c.ink2,
                 fontSize = 13.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
                 shown(formatAmount(total, AmountKind.Transfer)),
-                color = if (selected) c.onOrange else c.ink,
+                color = if (selected) c.onBlue else c.ink,
                 fontSize = 17.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
