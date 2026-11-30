@@ -1,0 +1,93 @@
+package app.trackching
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * P6-8: whether this build can check GitHub for a newer version. Android only: the iPhone web
+ * version is a web page, so it's always the latest. Settings hides the switch where this is false.
+ */
+expect val updatesSupported: Boolean
+
+/**
+ * Asks GitHub for the latest release and returns the reply's text, or null if GitHub couldn't be reached.
+ * The one place in the app that goes online (UpdateCheck.kt on Android).
+ */
+expect suspend fun fetchLatestRelease(): String?
+
+/** Where the check asks. GitHub returns only the newest release that isn't a draft or a pre-release. */
+const val LatestReleaseUrl = "https://api.github.com/repos/zs-banger/Trackching/releases/latest"
+
+/** Checks at most once a day. */
+const val UpdateCheckEveryMillis = 24L * 60 * 60 * 1000
+
+/** A release on GitHub: its version without the "v" (1.1.0), and its page. */
+data class Release(val version: String, val pageUrl: String)
+
+/** What a check found. */
+sealed interface UpdateResult {
+    data class Latest(val installed: String) : UpdateResult
+    data class Newer(val release: Release) : UpdateResult
+    data object Failed : UpdateResult
+}
+
+/** The line under Check now. */
+fun updateMessage(result: UpdateResult): String = when (result) {
+    is UpdateResult.Latest -> "You have the latest (${result.installed})"
+    is UpdateResult.Newer -> "${result.release.version} is out"
+    UpdateResult.Failed -> "Couldn't reach GitHub"
+}
+
+/** The line under the switch. It says what goes out, so nobody has to guess. */
+const val UpdatesDetail = "Asks GitHub for the latest version once a day. Sends nothing from the app. GitHub sees your IP address."
+
+/**
+ * "v1.0.3", "1.0.3" or "1.0.3-dev" as numbers ([1, 0, 3]), or null when it isn't a version.
+ * The "-dev" and "-qa" endings of the Dev and QA apps are dropped.
+ */
+fun versionNumbers(text: String): List<Int>? {
+    val core = text.trim().removePrefix("v").removePrefix("V").substringBefore('-')
+    val parts = core.split('.')
+    if (parts.size != 3) return null
+    return parts.map { part -> part.toIntOrNull()?.takeIf { it >= 0 } ?: return null }
+}
+
+/**
+ * True when [latest] is a higher version than [installed]. Compared as numbers, so 1.0.10 is newer than
+ * 1.0.9 (as text, "1.0.10" < "1.0.9"). A tag that isn't a version is never newer.
+ */
+fun isNewer(latest: String, installed: String): Boolean {
+    val new = versionNumbers(latest) ?: return false
+    val old = versionNumbers(installed) ?: return false
+    for (i in 0 until 3) {
+        if (new[i] != old[i]) return new[i] > old[i]
+    }
+    return false
+}
+
+/** Whether it's time to check: never checked, a day has passed, or the phone's clock went back. */
+fun updateCheckDue(lastCheck: Long?, now: Long): Boolean =
+    lastCheck == null || now < lastCheck || now - lastCheck >= UpdateCheckEveryMillis
+
+private val lenient = Json { ignoreUnknownKeys = true }
+
+/** Reads GitHub's reply: the tag and the release page. Null when it isn't what we expect. */
+fun parseLatestRelease(body: String): Release? {
+    val json = runCatching { lenient.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
+    val tag = json["tag_name"]?.jsonPrimitive?.contentOrNull ?: return null
+    val page = json["html_url"]?.jsonPrimitive?.contentOrNull ?: return null
+    if (versionNumbers(tag) == null) return null
+    return Release(tag.trim().removePrefix("v").removePrefix("V"), page)
+}
+
+/**
+ * Checks GitHub now and remembers what it found. A failed check isn't remembered,
+ * so the next open tries again.
+ */
+suspend fun checkForUpdate(ledger: Ledger, installed: String, now: Long): UpdateResult {
+    val release = fetchLatestRelease()?.let(::parseLatestRelease) ?: return UpdateResult.Failed
+    ledger.setUpdateChecked(now, release.version)
+    return if (isNewer(release.version, installed)) UpdateResult.Newer(release) else UpdateResult.Latest(installed)
+}

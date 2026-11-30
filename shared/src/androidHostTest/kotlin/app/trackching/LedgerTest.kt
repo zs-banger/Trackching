@@ -2345,4 +2345,22 @@ class LedgerTest {
         val history = runBlocking { ledger.history().first() }
         assertEquals(added.toInt(), history.size)
     }
+
+    @Test
+    fun checkForUpdatesIsOnUntilTurnedOff() { // P6-8: on by default
+        assertTrue(ledger.updatesOn())
+        ledger.setUpdatesOn(false)
+        assertFalse(ledger.updatesOn())
+        ledger.setUpdatesOn(true)
+        assertTrue(ledger.updatesOn())
+    }
+
+    @Test
+    fun aGoodCheckIsRemembered() {
+        assertNull(ledger.lastUpdateCheck())
+        assertNull(ledger.latestVersion())
+        ledger.setUpdateChecked(at = 1_700_000_000_000, latest = "1.1.0")
+        assertEquals(1_700_000_000_000, ledger.lastUpdateCheck())
+        assertEquals("1.1.0", ledger.latestVersion())
+    }
 }
