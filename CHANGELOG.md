@@ -3,7 +3,7 @@
 Every version of Trackching, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
-## [Unreleased]
+## [1.0.2] - 2026-11-30
 
 ### Changed
 - Headers, tabs and filters now match the v59 design. The header icons are orange and the wordmark is bigger. Every section title is a single blue tag, and money highlights like Net in the Flow summary are orange.
