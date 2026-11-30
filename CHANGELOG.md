@@ -3,6 +3,14 @@
 Every version of Trackching, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [Unreleased]
+
+### Changed
+- Headers, tabs and filters now match the v59 design. The header icons are orange and the wordmark is bigger. Every section title is a single blue tag, and money highlights like Net in the Flow summary are orange.
+- The chart icon on IOUs opens Reports with Due soon.
+- On Transactions, the period moved behind the filter button at the end of the type tabs.
+- The selected IOU card is blue, like every other tab.
+
 ## [1.0.1] - 2026-11-30
 
 ### Fixed
