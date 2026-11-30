@@ -400,6 +400,29 @@ private fun MainShell(
                                 snackbar.currentSnackbarData?.dismiss()
                                 editing = ledger.get(id)
                             },
+                            onHeadsUp = { target ->
+                                // P6-6: each line opens the screen listed for its rule in p6-insights.md
+                                val thisMonth = monthBucket(firstOfMonth(today), TimeZone.currentSystemDefault(), running = true)
+                                when (target) {
+                                    is InsightTarget.Iou -> open(Page.IouDetail(target.id, "Home"))
+                                    InsightTarget.Ious -> tab = Tab.Ious
+                                    InsightTarget.CheckIn -> checkingIn = true
+                                    is InsightTarget.Account -> open(Page.AccountHistory(target.id, target.name))
+                                    InsightTarget.Accounts -> open(Page.Accounts)
+                                    is InsightTarget.Spending -> {
+                                        val id = target.categoryId
+                                        if (id != null) open(Page.CategoryHistory(id, target.name ?: "Category", thisMonth, "Home"))
+                                        else open(Page.PeriodHistory(thisMonth, TypeTab.Expenses, from = "Home"))
+                                    }
+                                    is InsightTarget.Transaction -> {
+                                        snackbar.currentSnackbarData?.dismiss()
+                                        editing = ledger.get(target.id)
+                                    }
+                                    InsightTarget.MonthReview -> open(Page.MonthReview("Home"))
+                                    InsightTarget.Backup -> open(Page.Settings)
+                                }
+                            },
+                            showUndo = ::showUndo,
                         )
 
                         Tab.Transactions -> TransactionsScreen(

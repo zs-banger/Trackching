@@ -444,6 +444,68 @@ class LedgerTest {
         assertTrue(ledger.insightInput(d(11, 20), utcZone).due.none { it.key.startsWith("card-") })
     }
 
+    // P6-6, P6-7: the HEADS UP box and dismissing a line
+
+    @Test
+    fun dismissHidesALineAndUndoBringsItBack() {
+        val today = d(11, 20)
+        val backup = ledger.headsUp(today, utcZone).single { it.rule == InsightRule.Backup } // never backed up
+        ledger.dismissInsight(backup, today)
+        assertTrue(ledger.headsUp(today, utcZone).none { it.rule == InsightRule.Backup })
+        assertTrue(ledger.headsUp(d(12, 20), utcZone).none { it.rule == InsightRule.Backup }) // Good to know stays hidden
+        assertEquals(InsightCounts(dismissed = 1), ledger.insightCounts(InsightRule.Backup))
+
+        ledger.undoDismissInsight(backup)
+        assertTrue(ledger.headsUp(today, utcZone).any { it.rule == InsightRule.Backup })
+        assertEquals(InsightCounts(), ledger.insightCounts(InsightRule.Backup))
+    }
+
+    @Test
+    fun aDismissedLineThatNoLongerAppliesIsForgotten() {
+        val today = d(11, 20)
+        ledger.dismissInsight(ledger.headsUp(today, utcZone).single { it.rule == InsightRule.Backup }, today)
+        assertEquals(setOf("backup:none"), ledger.dismissedInsights().keys)
+        ledger.markBackedUp(today) // the line no longer applies
+        ledger.headsUp(today, utcZone)
+        assertTrue(ledger.dismissedInsights().isEmpty())
+    }
+
+    @Test
+    fun aDismissedDueLineComesBackTheNextDay() {
+        card(owed = 420_000, dueDay = 22)
+        val today = d(11, 20)
+        val due = ledger.headsUp(today, utcZone).first()
+        assertEquals(InsightRule.DueSoon, due.rule)
+        ledger.dismissInsight(due, today)
+        assertTrue(ledger.headsUp(today, utcZone).none { it.rule == InsightRule.DueSoon })
+        assertEquals(InsightRule.DueSoon, ledger.headsUp(d(11, 21), utcZone).first().rule)
+        assertTrue(ledger.dismissedInsights().isEmpty()) // and the old dismiss is gone
+    }
+
+    @Test
+    fun headsUpCountsAreKept() {
+        ledger.countInsight(InsightRule.Overdue, Counted.Shown)
+        ledger.countInsight(InsightRule.Overdue, Counted.Shown)
+        ledger.countInsight(InsightRule.Overdue, Counted.Tapped)
+        assertEquals(InsightCounts(shown = 2, tapped = 1), ledger.insightCounts(InsightRule.Overdue))
+        assertEquals(InsightCounts(), ledger.insightCounts(InsightRule.DueSoon))
+    }
+
+    @Test
+    fun backupCarriesDismissedLinesAndCountsAndEraseClearsThem() {
+        val today = d(11, 20)
+        ledger.dismissInsight(ledger.headsUp(today, utcZone).single { it.rule == InsightRule.Backup }, today)
+        ledger.countInsight(InsightRule.Backup, Counted.Shown)
+        val file = ledger.backupFile(today)
+        ledger.eraseAll()
+        assertTrue(ledger.dismissedInsights().isEmpty())
+        assertEquals(InsightCounts(), ledger.insightCounts(InsightRule.Backup))
+
+        ledger.restore(openBackup(encodeBackup(file)).let { (it as Opened.Ok).file })
+        assertEquals(mapOf("backup:none" to today), ledger.dismissedInsights())
+        assertEquals(InsightCounts(shown = 1, dismissed = 1), ledger.insightCounts(InsightRule.Backup))
+    }
+
     // P6-14: category groups
 
     @Test
