@@ -67,13 +67,12 @@ private val TopRoom = 12.dp
 private val RightRoom = 12.dp
 
 /**
- * The frame every chart sits in: a two-line tag, the chart in a blue box, then the legend.
+ * The frame every chart sits in: a one-line tag, the chart in a blue box, then the legend.
  * `action` sits at the top right, for range tabs like 3M 6M 12M.
  */
 @Composable
 fun ChartCard(
     title: String,
-    second: String,
     modifier: Modifier = Modifier,
     legend: List<LegendItem> = emptyList(),
     note: String? = null,
@@ -87,7 +86,7 @@ fun ChartCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.Top,
         ) {
-            Tag(title, second = second)
+            Tag(title)
             action()
         }
         Box(

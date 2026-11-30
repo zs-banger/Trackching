@@ -167,7 +167,7 @@ fun EventScreen(
             val bars = remember(past, eventRows, today) {
                 upDowns(past.map { (_, p) -> periodBucket(p, today, zone) }, eventRows)
             }
-            ChartCard("Past ${past.size}", "spending per ${periods.repeat.unit.one}") {
+            ChartCard("Past ${plural(past.size.toLong(), periods.repeat.unit.one, periods.repeat.unit.many)}") {
                 UpDownChart(
                     bars,
                     selected = past.indexOfFirst { it.first == index },
@@ -188,7 +188,7 @@ fun EventScreen(
                 onLog,
             )
         } else {
-            ChartCard("Spending", "by category") {
+            ChartCard("Spending by category") {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     RankedBars(shares)
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Donut(shares) }
@@ -202,7 +202,7 @@ fun EventScreen(
                     r to flowOf(rowsIn(eventBucket(event.copy(start = r.first, end = r.last), today, zone), eventRows)).expenses
                 }
             }
-            ChartCard("History", plural(runs.size.toLong(), "time")) {
+            ChartCard("History · ${plural(runs.size.toLong(), "time")}") {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
                     history.forEach { (r, spent) ->
                         val showing = r.id == run?.id

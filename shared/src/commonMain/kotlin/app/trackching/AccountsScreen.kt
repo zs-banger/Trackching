@@ -97,7 +97,7 @@ fun AccountsScreen(
         worth?.let { NetWorthCard(it) }
 
         // Your accounts: one bar each, sized by its share of the total
-        BoxedSection("Your", second = "accounts") {
+        BoxedSection("Your accounts") {
             balances.forEachIndexed { i, account ->
                 AccountShareRow(account, shares[i], total, held[account.id] ?: 0, onClick = { onOpenAccount(account) })
             }
@@ -136,7 +136,7 @@ fun AccountsScreen(
         val months = remember(today, range) { lastMonths(today, zone, range) }
         val monthStart = remember(today) { monthRange(today, zone).first }
         ChartCard(
-            "Balance", "over time",
+            "Balance over time",
             action = {
                 Row {
                     listOf(3, 6, 12).forEach { r ->
