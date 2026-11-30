@@ -16,17 +16,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * REPORTS (P4-8), from the chart icon on Transactions: Income vs Expenses and Pending transactions.
- * Month in review joins it in P6-2 (v1.1).
- */
+/** REPORTS (P4-8), from the chart icon on Transactions: Month in review (P6-2), Income vs Expenses and Pending transactions. */
 @Composable
-fun ReportsSheet(waiting: Int, onIncomeVsExpenses: () -> Unit, onPending: () -> Unit, onDismiss: () -> Unit) {
+fun ReportsSheet(
+    waiting: Int,
+    onIncomeVsExpenses: () -> Unit,
+    onMonthReview: () -> Unit,
+    onPending: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     TrackchingSheet(title = "Reports", onDismiss = onDismiss) { _ ->
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            ReportCard(MonthReviewTitle, MonthReviewSubtitle, onClick = onMonthReview)
             ReportCard("Income vs Expenses", "Month by month, side by side", onClick = onIncomeVsExpenses)
             ReportCard(
                 "Pending transactions",
@@ -39,11 +43,11 @@ fun ReportsSheet(waiting: Int, onIncomeVsExpenses: () -> Unit, onPending: () -> 
 }
 
 /**
- * REPORTS from the chart icon on IOUs (v59): Due soon, with the overdue count.
- * Month in review and Interest record join it in v1.1.
+ * REPORTS from the chart icon on IOUs (v59): Due soon, with the overdue count, and Month in review (P6-2).
+ * Interest record joins it in P6-11.
  */
 @Composable
-fun IouReportsSheet(overdue: Int, onDueSoon: () -> Unit, onDismiss: () -> Unit) {
+fun IouReportsSheet(overdue: Int, onDueSoon: () -> Unit, onMonthReview: () -> Unit, onDismiss: () -> Unit) {
     TrackchingSheet(title = "Reports", onDismiss = onDismiss) { _ ->
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -55,9 +59,13 @@ fun IouReportsSheet(overdue: Int, onDueSoon: () -> Unit, onDismiss: () -> Unit) 
                 badge = overdue,
                 onClick = onDueSoon,
             )
+            ReportCard(MonthReviewTitle, MonthReviewSubtitle, onClick = onMonthReview)
         }
     }
 }
+
+private const val MonthReviewTitle = "Month in review"
+private const val MonthReviewSubtitle = "Last month on one screen: in, out, and where it went"
 
 @Composable
 private fun ReportCard(title: String, subtitle: String, badge: Int = 0, onClick: () -> Unit) {

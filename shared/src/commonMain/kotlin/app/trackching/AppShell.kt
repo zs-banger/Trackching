@@ -488,6 +488,12 @@ private fun MainShell(
                         onBack = ::back,
                         onOpenPeriod = { bucket, tab -> open(Page.PeriodHistory(bucket, tab)) },
                     )
+                    is Page.MonthReview -> MonthReviewScreen(
+                        ledger,
+                        from = page.from,
+                        onBack = ::back,
+                        onOpenPeriod = { bucket, tab -> open(Page.PeriodHistory(bucket, tab, from = "Month in review")) },
+                    )
                     is Page.PeriodHistory -> TransactionsScreen(
                         ledger,
                         onDelete = ::swipeDelete,
@@ -498,7 +504,7 @@ private fun MainShell(
                         onLog = { adding = true },
                         fixed = page.bucket,
                         startTab = page.tab,
-                        backTo = "Income vs Expenses",
+                        backTo = page.from,
                         onBack = ::back,
                     )
                     is Page.EventDetail -> EventScreen(
@@ -591,6 +597,7 @@ private fun MainShell(
                 ReportsSheet(
                     waiting = dueCount,
                     onIncomeVsExpenses = { reporting = false; open(Page.IncomeVsExpenses) },
+                    onMonthReview = { reporting = false; open(Page.MonthReview("Transactions")) },
                     onPending = { reporting = false; checkingIn = true },
                     onDismiss = { reporting = false },
                 )
@@ -599,6 +606,7 @@ private fun MainShell(
                 IouReportsSheet(
                     overdue = overdue,
                     onDueSoon = { iouReporting = false; open(Page.DueSoon) },
+                    onMonthReview = { iouReporting = false; open(Page.MonthReview("IOUs")) },
                     onDismiss = { iouReporting = false },
                 )
             }

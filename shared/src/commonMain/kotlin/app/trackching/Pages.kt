@@ -23,8 +23,11 @@ sealed interface Page {
     /** Income vs Expenses, opened from the Reports card on Transactions. */
     data object IncomeVsExpenses : Page
 
-    /** Transactions for one bar's period, opened from its Flow summary tiles. */
-    data class PeriodHistory(val bucket: Bucket, val tab: TypeTab) : Page
+    /** Transactions for one bar's period, opened from its Flow summary tiles. `from` is where Back returns to. */
+    data class PeriodHistory(val bucket: Bucket, val tab: TypeTab, val from: String = "Income vs Expenses") : Page
+
+    /** P6-2: Month in review, from either Reports sheet. `from` is where Back returns to ("Transactions" or "IOUs"). */
+    data class MonthReview(val from: String) : Page
 
     /** One event's screen. `from` is where Back returns to, for its label ("Events" or "Home"). */
     data class EventDetail(val id: Long, val from: String) : Page

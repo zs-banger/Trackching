@@ -678,6 +678,34 @@ class Ledger(private val db: TrackchingDatabase) {
     fun categoryTxnIds(id: Long): Flow<List<Long>> =
         db.txnQueries.idsForCategory(id).asFlow().mapToList(Dispatchers.Default)
 
+    /**
+     * P6-2: the transactions under Income › Interest (savings interest and interest from IOUs).
+     * Found by the id kept in settings (Phase 4 audit #1), so renaming the category doesn't lose them. Empty until it's made.
+     */
+    fun interestEarnedTxnIds(): Flow<List<Long>> =
+        categoryTxnIds(db.settingQueries.get("category.INCOME.Interest").executeAsOneOrNull()?.toLongOrNull() ?: -1)
+
+    /** P6-2: the transactions under Fees & Charges › Interest (card interest and interest paid on IOUs). */
+    fun interestPaidTxnIds(): Flow<List<Long>> =
+        categoryTxnIds(db.settingQueries.get("category.EXPENSE.Fees & Charges.Interest").executeAsOneOrNull()?.toLongOrNull() ?: -1)
+
+    /** P6-2: every IOU that was lent or borrowed, and every payment on one. Re-sent when either changes. */
+    fun reviewIous(): Flow<Pair<List<ReviewIou>, List<ReviewPayment>>> =
+        db.iouQueries.reviewIous().asFlow().mapToList(Dispatchers.Default).combine(
+            db.iouQueries.reviewPayments().asFlow().mapToList(Dispatchers.Default),
+        ) { ious, payments ->
+            ious.map {
+                ReviewIou(
+                    it.id,
+                    IouKind.valueOf(it.kind),
+                    IouTerms(
+                        it.centavos, interestFrom(it.interest_kind, it.interest_value),
+                        LocalDate.parse(it.opened_on), it.due_on?.let { d -> LocalDate.parse(d) },
+                    ),
+                )
+            } to payments.map { ReviewPayment(it.iou_id, it.occurred_at, Paid(it.principal_centavos, it.interest_centavos)) }
+        }
+
     /** An event's spending per main category, largest first. */
     fun eventSpending(id: Long): Flow<List<EventSpending>> =
         db.txnQueries.eventSpending(id).asFlow().mapToList(Dispatchers.Default)
