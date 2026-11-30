@@ -23,6 +23,12 @@ sealed interface Page {
     /** Income vs Expenses, opened from the Reports card on Transactions. */
     data object IncomeVsExpenses : Page
 
+    /** P6-4: one main category's screen, opened from Categories. `kind` is EXPENSE or INCOME. */
+    data class CategoryDetail(val id: Long, val kind: String) : Page
+
+    /** P6-4: Transactions for one category (or subcategory) in a period. `from` is the main's name, for Back. */
+    data class CategoryHistory(val categoryId: Long, val name: String, val bucket: Bucket, val from: String) : Page
+
     /** Transactions for one bar's period, opened from its Flow summary tiles. `from` is where Back returns to. */
     data class PeriodHistory(val bucket: Bucket, val tab: TypeTab, val from: String = "Income vs Expenses") : Page
 

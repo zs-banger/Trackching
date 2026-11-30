@@ -13,6 +13,7 @@ and versions follow [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATC
 - Compared with last month: Home's month totals and the Transactions flow card (on This month) show how much more or less you spent and earned than on the same days of last month, like "₱ 2,896.00 less vs Oct 1–3". Green is good news, red is not.
 - Month in review, in both Reports sheets: last month on one screen, with ‹ › for other months. Income, expenses, net and savings rate against the month before, the top 5 categories, the biggest expense, the busiest day, interest earned and paid, and what was lent, borrowed and paid back on IOUs.
 - Interest record, in the IOUs Reports sheet: interest earned and paid this year and all time, then month by month. Tap a month to see each one and where it came from (the bank, the card or the person).
+- A screen for each category: tap one on Categories to see what you spent (or earned) on it in a period, with the change against last month, its subcategories with a donut, and the last 6 months as bars with the average. Tap a subcategory or a bar to see those transactions. Edit is now the ✎ on that screen.
 
 ### Changed
 - The app download is much smaller. Code shrinking, turned off in 1.0.1 after a launch crash, is back on with that crash fixed.

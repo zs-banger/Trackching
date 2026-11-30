@@ -40,7 +40,7 @@ private data class Picked(val id: Long, val name: String, val hasSubs: Boolean)
 
 /** P4-14: every category with its share of all spending (or income) since the first transaction. */
 @Composable
-fun CategoriesScreen(ledger: Ledger, onLog: () -> Unit) {
+fun CategoriesScreen(ledger: Ledger, onLog: () -> Unit, onOpenCategory: (id: Long, kind: String) -> Unit) {
     val c = TrackchingTheme.colors
     var kind by rememberSaveable { mutableStateOf("EXPENSE") }
     val rows by remember(ledger, kind) { ledger.monthTotals(kind, Long.MIN_VALUE, Long.MAX_VALUE) }
@@ -77,7 +77,12 @@ fun CategoriesScreen(ledger: Ledger, onLog: () -> Unit) {
         items(groups, key = { it.main.id }) { group ->
             val main = Picked(group.main.id, group.main.name, hasSubs = group.subs.isNotEmpty())
             Box(Modifier.fillMaxWidth().background(c.band2)) {
-                CategoryLine(group.main, group.total, all, onClick = { editing = main }, bold = true, size = 17.sp, mainColor = group.main.color)
+                // P6-4: a main opens its screen, where ✎ edits it. Subcategories are still edited from here.
+                CategoryLine(
+                    group.main, group.total, all,
+                    onClick = { onOpenCategory(group.main.id, kind) },
+                    bold = true, size = 17.sp, mainColor = group.main.color, clickLabel = "Open",
+                )
             }
             // Money logged on a main *before* it got subcategories: show it, so the subs add up.
             if (group.subs.isNotEmpty() && group.main.total != 0L) {
@@ -117,10 +122,11 @@ private fun CategoryLine(
     size: TextUnit = 15.sp,
     nameOverride: String? = null,
     mainColor: Long = row.color, // P4-10: a sub's square takes its main's color
+    clickLabel: String = "Edit",
 ) {
     val c = TrackchingTheme.colors
     val label = shareLabel(total, all)
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick, onClickLabel = "Edit")) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick, onClickLabel = clickLabel)) {
         Row(
             Modifier
                 .fillMaxWidth()
