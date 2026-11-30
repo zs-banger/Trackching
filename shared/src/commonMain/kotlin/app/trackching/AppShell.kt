@@ -97,6 +97,9 @@ fun AppShell(
     var generation by remember { mutableStateOf(0) }
     var justRestored by remember { mutableStateOf(false) }
 
+    // P6-13: a restore can bring Reminders switches back on, so the daily check is started right after it.
+    val reminders = rememberReminderControl()
+
     // P5-1: the app lock. Only when the phone still has a lock to ask for, so nobody is locked out.
     val appLock = rememberAppLock()
     fun lockNeeded() = ledger.appLockOn() && appLock.available()
@@ -143,6 +146,7 @@ fun AppShell(
                                     justRestored = true
                                     setupDone = ledger.setupDone()
                                     generation++
+                                    reminders.schedule(ledger.anyReminderOn()) // P6-13: now, not on the next start
                                 },
                                 justRestored = justRestored,
                                 opening = opening,
@@ -167,6 +171,7 @@ fun AppShell(
                     theme = ledger.theme()
                     justRestored = true
                     setupDone = true
+                    reminders.schedule(ledger.anyReminderOn()) // P6-13: now, not on the next start
                 },
             )
         }

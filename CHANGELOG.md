@@ -13,6 +13,10 @@ and versions follow [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATC
 ### Changed
 - The app download is much smaller. Code shrinking, turned off in 1.0.1 after a launch crash, is back on with that crash fixed.
 
+### Fixed
+- If a Reminders switch is on but notifications are off for Trackching, Settings now says so, with a Turn on button. Before, the switch showed On while no reminders came.
+- After a restore, reminders start right away instead of after the app's next restart.
+
 ## [1.0.3] - 2026-11-30
 
 ### Fixed
