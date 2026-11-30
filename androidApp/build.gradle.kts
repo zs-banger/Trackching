@@ -64,10 +64,11 @@ android {
             versionNameSuffix = "-dev"
         }
         release {
-            // 1.0.1: R8 shrinking is off. With it on (P5-4), the 1.0.0 release crashed on launch.
-            // Turn it back on only with the keep rule the crash log points to, after testing the release APK on a phone.
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // P5-4: R8 removes unused code and resources, so the APK is smaller and harder to pick apart.
+            // P6-12: back on after 1.0.1 turned it off. The 1.0.0 launch crash is fixed by the keep rules in
+            // proguard-rules.pro. Test a shrunk build (the qa variant below) on a phone before every release.
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = if (hasReleaseKey) {
                 signingConfigs.getByName("release")
             } else {
@@ -78,6 +79,17 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+        // P6-12: "Trackching QA", a shrunk build next to the everyday app, to test R8 on a phone without
+        // touching real data. Same settings as release, but its own app id and the debug key.
+        create("qa") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".qa"
+            versionNameSuffix = "-qa"
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
         }
     }
     compileOptions {
