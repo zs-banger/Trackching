@@ -3,6 +3,11 @@
 Every version of Trackching, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATCH.
 
+## [Unreleased]
+
+### Changed
+- The app download is much smaller. Code shrinking, turned off in 1.0.1 after a launch crash, is back on with that crash fixed.
+
 ## [1.0.3] - 2026-11-30
 
 ### Fixed
