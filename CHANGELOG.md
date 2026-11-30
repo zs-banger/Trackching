@@ -10,6 +10,7 @@ and versions follow [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATC
 - When a new version is out, Home shows an UPDATE box with its size. What's new shows the release notes, and Later hides it until the next version.
 - Download gets the new version and opens Android's installer, keeping all your data. It checks the file first: not damaged, really Trackching, signed with the same key, and newer. The first time, Android asks you to allow Trackching to install apps.
 - Search and filters on Transactions: tap the filter button to search notes, categories, accounts, events or an amount, and to narrow the list to one account, category or event. They stack with the period, and Clear resets them.
+- Compared with last month: Home's month totals and the Transactions flow card (on This month) show how much more or less you spent and earned than on the same days of last month, like "₱ 2,896.00 less vs Oct 1–3". Green is good news, red is not.
 
 ### Changed
 - The app download is much smaller. Code shrinking, turned off in 1.0.1 after a launch crash, is back on with that crash fixed.

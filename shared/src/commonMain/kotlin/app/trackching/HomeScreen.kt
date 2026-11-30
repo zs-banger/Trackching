@@ -79,6 +79,9 @@ fun HomeScreen(
     }
     // The same numbers as Transactions › This month.
     val month = remember(history, today) { flowOf(inRange(history, monthRange(today, zone))) }
+    // P6-3: the same days of last month, to compare with
+    val lastDays = remember(today) { sameDaysLastMonth(today) }
+    val before = remember(history, today) { flowOf(inRange(history, sameDaysLastMonthRange(today, zone))) }
     val todays = remember(history, today) { todayRows(history, today, zone) }
 
     Column(
@@ -121,7 +124,13 @@ fun HomeScreen(
             if (month.income == 0L && month.expenses == 0L) {
                 EmptyState("Nothing logged this month yet", "Log one", onLog)
             } else {
-                MonthTotals(month.expenses, month.income, monthStamp(today))
+                MonthTotals(
+                    month.expenses,
+                    month.income,
+                    monthStamp(today),
+                    vsExpenses = vsLastMonth(month.expenses, before.expenses, AmountKind.Expense, lastDays),
+                    vsIncome = vsLastMonth(month.income, before.income, AmountKind.Income, lastDays),
+                )
             }
         }
 
@@ -284,27 +293,35 @@ private fun RunningEvent(event: EventRow, type: String, ends: String, onClick: (
     }
 }
 
-/** Expenses and Income side by side, with the month in a blue stamp between them. */
+/** Expenses and Income side by side, with the month in a blue stamp between them, and each one against last month (P6-3). */
 @Composable
-private fun MonthTotals(expenses: Long, income: Long, month: String) {
+private fun MonthTotals(expenses: Long, income: Long, month: String, vsExpenses: VsLastMonth?, vsIncome: VsLastMonth?) {
     val c = TrackchingTheme.colors
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        MonthTotal("Expenses", expenses, AmountKind.Expense, c.expense, Modifier.weight(1f))
+        MonthTotal("Expenses", expenses, AmountKind.Expense, c.expense, vsExpenses, Modifier.weight(1f))
         Text(
             month,
             Modifier.padding(horizontal = 8.dp).background(c.blue).padding(horizontal = 8.dp, vertical = 4.dp),
             color = c.onBlue,
             style = StickerText,
         )
-        MonthTotal("Income", income, AmountKind.Income, c.income, Modifier.weight(1f))
+        MonthTotal("Income", income, AmountKind.Income, c.income, vsIncome, Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun MonthTotal(label: String, centavos: Long, kind: AmountKind, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+private fun MonthTotal(
+    label: String,
+    centavos: Long,
+    kind: AmountKind,
+    color: androidx.compose.ui.graphics.Color,
+    vs: VsLastMonth?,
+    modifier: Modifier,
+) {
     val c = TrackchingTheme.colors
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label.uppercase(), color = c.ink2, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         AmountText(centavos, kind, color = color, fontSize = 22.sp)
+        if (vs != null) VsLastMonthText(vs, chip = false)
     }
 }

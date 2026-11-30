@@ -118,6 +118,12 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
         if (event != null || !filter.keepsIouMoves) f // IOU payments are never tagged to an event, a category or a note
         else iouMovesIn(moves, range, filter.accountId ?: account).let { f.copy(debtPayments = it.debtPayments, handedBack = it.handedBack) }
     }
+    // P6-3: on This month, each tile compares with the same days of last month, with the same filters.
+    val compare = fixed == null && period == Period.ThisMonth
+    val lastDays = remember(today) { sameDaysLastMonth(today) }
+    val before = remember(filtered, today, compare) {
+        if (compare) flowOf(inRange(filtered, sameDaysLastMonthRange(today, zone))) else null
+    }
     val tabRows = remember(inPeriod, tab) { rowsFor(tab, inPeriod) }
     // P4-7: 20 at first; SEE MORE adds 20. Back to 20 when the tab, the period or a filter changes.
     var showing by remember(tab, range, filter) { mutableStateOf(HistoryPage) }
@@ -195,7 +201,13 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
         }
         item {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                FlowCard(flow, running, onPickTab = { tab = it }) {
+                FlowCard(
+                    flow,
+                    running,
+                    onPickTab = { tab = it },
+                    vsIncome = before?.let { vsLastMonth(flow.income, it.income, AmountKind.Income, lastDays) },
+                    vsExpenses = before?.let { vsLastMonth(flow.expenses, it.expenses, AmountKind.Expense, lastDays) },
+                ) {
                     Text(
                         fixed?.title ?: period.label,
                         Modifier.fillMaxWidth(),
