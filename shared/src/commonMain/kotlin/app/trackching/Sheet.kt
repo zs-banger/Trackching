@@ -48,6 +48,8 @@ fun TrackchingSheet(
     // Slide the sheet down first, then tell the caller it's gone.
     val close: () -> Unit = { scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } }
 
+    // Audit #1: no sheet over the lock screen. It opens again on unlock, and the form it belongs to keeps its text.
+    if (LocalAppLocked.current) return
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,

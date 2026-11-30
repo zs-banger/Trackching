@@ -127,6 +127,7 @@ fun SettingsScreen(
         BoxedSection("Security", Modifier.padding(top = 8.dp)) {
             val lock = rememberAppLock()
             var lockOn by remember(ledger) { mutableStateOf(ledger.appLockOn()) }
+            HideFromRecents(lockOn) // audit #2
             SwitchRow(AppLockTitle, AppLockDetail, lockOn) { want ->
                 when {
                     !want -> { lockOn = false; ledger.setAppLock(false) }
@@ -209,7 +210,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(24.dp))
     }
 
-    if (confirming) {
+    if (confirming && !LocalAppLocked.current) {
         AlertDialog(
             onDismissRequest = { confirming = false },
             title = { Text("Erase everything on this phone?") },
@@ -234,7 +235,7 @@ fun SettingsScreen(
         )
     }
 
-    toRestore?.let { file ->
+    if (!LocalAppLocked.current) toRestore?.let { file ->
         AlertDialog(
             onDismissRequest = { toRestore = null },
             title = { Text("Restore this backup?") },
@@ -260,7 +261,7 @@ fun SettingsScreen(
         )
     }
 
-    message?.let { text ->
+    if (!LocalAppLocked.current) message?.let { text ->
         AlertDialog(
             onDismissRequest = { message = null },
             text = { Text(text) },

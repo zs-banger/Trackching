@@ -146,7 +146,7 @@ fun IouScreen(
         }
     }
 
-    toDelete?.let { p ->
+    if (!LocalAppLocked.current) toDelete?.let { p ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
             title = { Text("Delete this payment?") },
