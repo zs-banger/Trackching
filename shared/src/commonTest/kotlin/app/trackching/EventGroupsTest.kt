@@ -5,6 +5,7 @@ import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class EventGroupsTest {
 
@@ -20,19 +21,32 @@ class EventGroupsTest {
     }
 
     @Test
-    fun boxesComeInTheDesignsOrderAndEmptyOnesAreHidden() {
+    fun boxesComeInTheDesignsOrderAndEmptyOnesStay() {
         val events = listOf(event(1), event(2, EventRepeat(1, RepeatUnit.MONTH)), event(3, EventRepeat(1, RepeatUnit.DAY)))
+        val boxes = byType(events)
         assertEquals(
-            listOf(EventType.Dailies, EventType.Repeating, EventType.OneTime),
-            byType(events).map { it.first },
+            listOf(EventType.Dailies, EventType.Repeating, EventType.Occasional, EventType.OneTime),
+            boxes.map { it.first },
         )
+        assertEquals(emptyList(), boxes[2].second) // no occasional events, but the box is there
+        assertEquals(listOf(1L), boxes[3].second.map { it.id })
     }
 
     @Test
-    fun activeKeepsAnEmptyOccasionalBox() {
-        val boxes = byType(listOf(event(1)), keepOccasional = true)
-        assertEquals(listOf(EventType.Occasional, EventType.OneTime), boxes.map { it.first })
-        assertEquals(emptyList(), boxes.first().second)
+    fun noEventsStillMakesFourEmptyBoxes() {
+        val boxes = byType(emptyList())
+        assertEquals(EventType.entries, boxes.map { it.first })
+        assertTrue(boxes.all { it.second.isEmpty() })
+    }
+
+    @Test
+    fun emptyLinesFollowTheTab() {
+        assertEquals(
+            "No occasional event is on today. Use one for something you do now and then, like a date day, and give it new dates each time.",
+            emptyLine(EventType.Occasional, EventStatus.Active),
+        )
+        assertEquals("No dailies coming up.", emptyLine(EventType.Dailies, EventStatus.Upcoming))
+        assertEquals("No one-time events finished yet.", emptyLine(EventType.OneTime, EventStatus.Past))
     }
 
     @Test

@@ -29,19 +29,36 @@ fun boxExplanation(type: EventType): String = when (type) {
     EventType.OneTime -> "One-time events happen once, like a birthday or a big purchase."
 }
 
-/** What Active's Occasional box says when none is on. */
-const val NoOccasionalOn = "No occasional event is on right now. Start one from its event screen when it comes around."
+/**
+ * What an empty box says (P7-4, as in v59). On Active it says what the kind is for;
+ * on Upcoming and Finished it just says there are none.
+ */
+fun emptyLine(type: EventType, status: EventStatus): String {
+    val plural = when (type) {
+        EventType.Dailies -> "dailies"
+        EventType.Repeating -> "repeating events"
+        EventType.Occasional -> "occasional events"
+        EventType.OneTime -> "one-time events"
+    }
+    return when (status) {
+        EventStatus.Active -> when (type) {
+            EventType.Dailies -> "No dailies yet. A daily repeats every day, like a workday or school day."
+            EventType.Repeating -> "No repeating event is running. Make one repeat every week or month, like monthly bills."
+            EventType.Occasional -> "No occasional event is on today. Use one for something you do now and then, like a date day, and give it new dates each time."
+            EventType.OneTime -> "No one-time event is running. Use these for a trip, a party or a project with its own dates."
+        }
+        EventStatus.Upcoming -> "No $plural coming up."
+        EventStatus.Past -> "No $plural finished yet."
+    }
+}
 
 /**
  * One tab's events in boxes by type, in the design's order: Dailies, Repeating, Occasional, One-time.
- * An empty type is left out, except Occasional on Active when [keepOccasional] (P4-12).
+ * Every box is there, empty or not (P7-4, as in v59), so each one can say it's empty.
  */
-fun byType(events: List<EventRow>, keepOccasional: Boolean = false): List<Pair<EventType, List<EventRow>>> {
+fun byType(events: List<EventRow>): List<Pair<EventType, List<EventRow>>> {
     val grouped = events.groupBy(::eventType)
-    return EventType.entries.mapNotNull { type ->
-        val rows = grouped[type].orEmpty()
-        if (rows.isEmpty() && !(keepOccasional && type == EventType.Occasional)) null else type to rows
-    }
+    return EventType.entries.map { type -> type to grouped[type].orEmpty() }
 }
 
 /** "28 days left", "1 day left" or "Ends today". Null when there's no end. */

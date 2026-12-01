@@ -42,6 +42,60 @@ class EventFormTest {
         assertTrue(form.canSave)
     }
 
+    // P7-13: the kind comes first
+
+    @Test
+    fun newEventStartsWithNoKind() = assertNull(EventForm(nov9).kind)
+
+    @Test
+    fun repeatingStartsAtEveryWeek() {
+        val form = EventForm(nov9).apply { choose(EventKind.Repeating) }
+        assertEquals(EventRepeat(1, RepeatUnit.WEEK), form.repeat)
+        assertFalse(form.occasional)
+        assertFalse(form.isDaily)
+    }
+
+    @Test
+    fun everyOneDayIsADaily() {
+        val form = EventForm(nov9).apply { choose(EventKind.Repeating); repeatUnit = RepeatUnit.DAY }
+        assertTrue(form.isDaily)
+        form.stepEvery(1)
+        assertFalse(form.isDaily)
+    }
+
+    @Test
+    fun goingBackKeepsWhatWasTyped() {
+        val form = EventForm(nov9).apply {
+            choose(EventKind.Repeating)
+            name = "House bills"
+            repeatUnit = RepeatUnit.MONTH
+            kind = null // ‹ Kind
+            choose(EventKind.OneTime)
+        }
+        assertEquals("House bills", form.name)
+        assertNull(form.repeat) // a one-time event doesn't repeat
+        form.choose(EventKind.Repeating)
+        assertEquals(EventRepeat(1, RepeatUnit.MONTH), form.repeat) // the repeat you set is still there
+    }
+
+    @Test
+    fun occasionalNeverRepeatsAndNeedsAnEnd() {
+        val form = EventForm(nov9).apply { choose(EventKind.Repeating); choose(EventKind.Occasional); name = "Date day" }
+        assertTrue(form.occasional)
+        assertNull(form.repeat)
+        assertFalse(form.canSave)
+        form.end = nov9
+        assertTrue(form.canSave)
+    }
+
+    @Test
+    fun editKnowsTheKind() {
+        val start = LocalDate(2026, 10, 1)
+        assertEquals(EventKind.OneTime, kindOf(EventRow(1, "Trip", start, null, 0, null, false)))
+        assertEquals(EventKind.Repeating, kindOf(EventRow(2, "Workday", start, null, 0, EventRepeat(1, RepeatUnit.DAY), false)))
+        assertEquals(EventKind.Occasional, kindOf(EventRow(3, "Date day", start, start, 0, null, true)))
+    }
+
     @Test
     fun labelReadsLikeADate() {
         assertEquals("Dec 20, 2026", dateLabel(LocalDate(2026, 12, 20)))
