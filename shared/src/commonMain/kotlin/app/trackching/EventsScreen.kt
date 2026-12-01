@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,10 +32,19 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
 
-/** Events in tabs (Active, Upcoming, Finished), and inside each tab in boxes by type (P4-12). */
+/**
+ * Events in tabs (Active, Upcoming, Finished), and inside each tab in boxes by type (P4-12).
+ * Every box shows, empty or not (P7-4). On Active, an empty Repeating, Occasional or One-time box
+ * offers a new event of that kind, which skips the choice (P7-13).
+ */
 @OptIn(ExperimentalTime::class)
 @Composable
-fun EventsScreen(ledger: Ledger, onNewEvent: () -> Unit, onOpenEvent: (Long) -> Unit) {
+fun EventsScreen(
+    ledger: Ledger,
+    onNewEvent: () -> Unit,
+    onOpenEvent: (Long) -> Unit,
+    onNewKind: (EventKind) -> Unit = { onNewEvent() },
+) {
     val c = TrackchingTheme.colors
     val loaded by remember(ledger) { ledger.eventsWithTotals() }.collectAsState(initial = null)
     val loadedExpenses by remember(ledger) { ledger.eventExpenses() }.collectAsState(initial = null)
@@ -57,7 +67,7 @@ fun EventsScreen(ledger: Ledger, onNewEvent: () -> Unit, onOpenEvent: (Long) -> 
 
     val events = sections.getValue(tab)
     val active = tab == EventStatus.Active
-    val boxes = remember(events, active) { byType(events, keepOccasional = active) }
+    val boxes = remember(events) { byType(events) }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -73,21 +83,29 @@ fun EventsScreen(ledger: Ledger, onNewEvent: () -> Unit, onOpenEvent: (Long) -> 
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
-        if (events.isEmpty() && !active) {
-            item(key = "empty") {
-                Text(
-                    if (tab == EventStatus.Upcoming) "Nothing coming up." else "No finished events yet.",
-                    Modifier.padding(16.dp),
-                    color = c.ink2,
-                    fontSize = 15.sp,
-                )
-            }
-        }
         boxes.forEach { (type, list) ->
             item(key = "${tab.name}-${type.name}") {
                 BoxedSection(boxTitle(type), Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    if (active) Text(boxExplanation(type), color = c.ink2, fontSize = 13.sp)
-                    if (list.isEmpty()) Text(NoOccasionalOn, color = c.ink2, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    if (list.isEmpty()) {
+                        Text(emptyLine(type, tab), color = c.ink2, fontSize = 15.sp)
+                        val kind = newKindFor(type)
+                        if (active && kind != null) {
+                            TextButton(
+                                onClick = { onNewKind(kind) },
+                                contentPadding = PaddingValues(start = 0.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+                            ) {
+                                Text(
+                                    "+ NEW ${kind.label.uppercase()} EVENT",
+                                    color = c.orangeInk,
+                                    fontSize = 15.sp,
+                                    fontFamily = TrackchingTheme.fonts.condensed,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
+                        }
+                    } else if (active) {
+                        Text(boxExplanation(type), color = c.ink2, fontSize = 13.sp)
+                    }
                     list.forEach { event ->
                         EventLine(event, today, weekStart, showDaysLeft = active, onClick = { onOpenEvent(event.id) })
                     }
@@ -95,6 +113,14 @@ fun EventsScreen(ledger: Ledger, onNewEvent: () -> Unit, onOpenEvent: (Long) -> 
             }
         }
     }
+}
+
+/** The kind an empty box offers (P7-13). Dailies offers none, as in the sketch you OK'd. */
+private fun newKindFor(type: EventType): EventKind? = when (type) {
+    EventType.Dailies -> null
+    EventType.Repeating -> EventKind.Repeating
+    EventType.Occasional -> EventKind.Occasional
+    EventType.OneTime -> EventKind.OneTime
 }
 
 @Composable

@@ -209,6 +209,7 @@ private fun MainShell(
     var adding by remember { mutableStateOf(false) }
     var addingCategory by remember { mutableStateOf(false) }
     var addingEvent by remember { mutableStateOf(false) }
+    var newEventKind by remember { mutableStateOf<EventKind?>(null) } // P7-13: from an empty box, skips the choice
     var editing by remember { mutableStateOf<Txn?>(null) }
     var editingEvent by remember { mutableStateOf<EventRow?>(null) }
     var runSheet by remember { mutableStateOf<RunSheetFor?>(null) } // new or changed dates of an occasional event (P3-19, P3-20)
@@ -449,8 +450,12 @@ private fun MainShell(
                             title = "Transactions",
                         )
 
-                        Tab.Events -> EventsScreen(ledger, onNewEvent = { addingEvent = true },
-                            onOpenEvent = { open(Page.EventDetail(it, "Events")) })
+                        Tab.Events -> EventsScreen(
+                            ledger,
+                            onNewEvent = { newEventKind = null; addingEvent = true },
+                            onOpenEvent = { open(Page.EventDetail(it, "Events")) },
+                            onNewKind = { newEventKind = it; addingEvent = true },
+                        )
                         Tab.Categories -> CategoriesScreen(
                             ledger,
                             onLog = { adding = true },
@@ -614,7 +619,8 @@ private fun MainShell(
             if (addingEvent) {
                 EventSheet(
                     ledger,
-                    onDismiss = { addingEvent = false },
+                    startKind = newEventKind,
+                    onDismiss = { addingEvent = false; newEventKind = null },
                     onSaved = { scope.launch { snackbar.showSnackbar("Event saved") } },
                 )
             }
