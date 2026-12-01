@@ -138,7 +138,7 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
             EmptyScreen("No transactions yet. Log what you spent or earned today.", "Log a transaction", onLog)
         } else { // P4-22: an account's page keeps its back link and card with nothing logged yet
             Column(Modifier.fillMaxSize()) {
-                if (onBack != null) BackLink(backTo, onBack)
+                if (onBack != null) BackLink(backTo, onBack, Modifier.padding(start = 16.dp))
                 header()
                 Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                     EmptyState("No transactions yet. Log what you spent or earned today.", "Log a transaction", onLog, centered = true)
@@ -152,7 +152,7 @@ fun TransactionsScreen(ledger: Ledger, onOpen: (txnId: Long) -> Unit, onLog: () 
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 96.dp), // room for the + button
     ) {
-        if (onBack != null) item { BackLink(backTo, onBack) }
+        if (onBack != null) item { BackLink(backTo, onBack, Modifier.padding(start = 16.dp)) }
         if (title != null) item { StickerTitle(title) }
         if (header != null) item { header() }
         // P4-7: the type tabs come first, under the title. v59: the filter button ends the row.

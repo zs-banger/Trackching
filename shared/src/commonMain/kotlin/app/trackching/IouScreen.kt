@@ -63,7 +63,7 @@ fun IouScreen(
         item(key = "head") {
             Column(Modifier.padding(horizontal = 8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    BackLink(backTo, onBack, Modifier.weight(1f))
+                    BackLink(backTo, onBack, Modifier.weight(1f).padding(start = 8.dp))
                     TextButton(onClick = onEdit) {
                         Text("✎ EDIT", color = c.orangeInk, fontWeight = FontWeight.Bold)
                     }

@@ -383,7 +383,7 @@ fun DueSoonScreen(ledger: Ledger, today: LocalDate, onBack: () -> Unit, onOpenIo
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "head") {
             Column(Modifier.padding(horizontal = 8.dp)) {
-                BackLink("IOUs", onBack)
+                BackLink("IOUs", onBack, Modifier.padding(start = 8.dp))
                 Text("Due soon", Modifier.padding(horizontal = 8.dp), color = c.ink, fontSize = 26.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold)
                 Text(
                     "Holding isn't here: it has no due date.",
