@@ -55,7 +55,7 @@ fun AdjustSheet(
                 supportingText = { Text("Count what's really there. The difference isn't income or spending.") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
             Text(
                 when {

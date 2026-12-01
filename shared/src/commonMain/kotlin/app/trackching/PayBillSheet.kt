@@ -87,7 +87,7 @@ fun PayBillSheet(
                     label = { Text("Amount (₱)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().keepInView(),
                 )
             }
             Label("Pay from")

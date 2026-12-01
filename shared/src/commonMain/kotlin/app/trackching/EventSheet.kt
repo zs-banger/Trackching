@@ -73,7 +73,7 @@ fun EventSheet(
                 placeholder = { Text("e.g. Baguio trip") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
 
             if (editing == null) {

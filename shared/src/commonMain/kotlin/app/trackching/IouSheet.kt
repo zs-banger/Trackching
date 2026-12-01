@@ -80,7 +80,7 @@ fun IouSheet(
                 label = { Text(if (form.kind == IouKind.HOLDING) "Whose money" else "Person") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
             if (names.isNotEmpty()) {
                 ChipRow { names.forEach { name -> Chip(name, selected = false, onClick = { form.person = name }) } }
@@ -92,7 +92,7 @@ fun IouSheet(
                 label = { Text("Amount (₱)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
             OutlinedTextField(
                 value = form.whatFor,
@@ -101,7 +101,7 @@ fun IouSheet(
                 placeholder = { Text("e.g. Lunch money") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
 
             SheetLabel("Date")
@@ -161,7 +161,7 @@ fun IouSheet(
                         label = { Text(if (form.interestMode == InterestMode.Flat) "Interest (₱)" else "Interest (% a month)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().keepInView(),
                     )
                 }
             }
@@ -171,7 +171,7 @@ fun IouSheet(
                 onValueChange = { form.note = it },
                 label = { Text("Note (optional)") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
 
             Text(error ?: "", color = c.expense, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -231,7 +231,7 @@ private fun InstallmentFields(form: IouForm, onPickFirst: () -> Unit) {
         label = { Text("Number of payments") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().keepInView(),
     )
     ChipRow {
         InstallmentUnits.forEach { u -> Chip("Every ${u.one}", selected = form.partsUnit == u, onClick = { form.partsUnit = u }) }
@@ -261,7 +261,7 @@ private fun InstallmentFields(form: IouForm, onPickFirst: () -> Unit) {
                     label = { Text("${i + 1}. ${dateLabel(date)} (₱)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().keepInView(),
                 )
             }
         }

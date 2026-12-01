@@ -51,7 +51,7 @@ fun EditCategorySheet(ledger: Ledger, categoryId: Long, name: String, onDelete: 
                 isError = error != null,
                 supportingText = { error?.let { Text(it, color = c.expense) } },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
 
             group?.let { picked ->

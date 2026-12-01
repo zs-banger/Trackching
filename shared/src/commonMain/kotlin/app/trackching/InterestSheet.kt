@@ -35,7 +35,7 @@ fun InterestFields(form: InterestForm) {
         supportingText = { Text(InterestSavesItself) },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().keepInView(),
     )
     if (form.rate.isNotBlank()) {
         SwitchRow("20% tax withheld", InterestTaxDetail, form.taxed) { form.taxed = it }

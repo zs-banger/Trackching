@@ -92,7 +92,7 @@ fun AccountFields(form: AccountForm, allowCredit: Boolean = true, allowInterest:
         placeholder = { Text("e.g. GCash") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().keepInView(),
     )
 
     Label("Type")
@@ -129,7 +129,7 @@ fun AccountFields(form: AccountForm, allowCredit: Boolean = true, allowInterest:
         },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().keepInView(),
     )
 
     // P3-12: a card's or lender's terms. No limit field.
@@ -141,7 +141,7 @@ fun AccountFields(form: AccountForm, allowCredit: Boolean = true, allowInterest:
             supportingText = { Text("The day of the month the bill is due, like 15") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().keepInView(),
         )
         OutlinedTextField(
             value = form.minimum,
@@ -149,7 +149,7 @@ fun AccountFields(form: AccountForm, allowCredit: Boolean = true, allowInterest:
             label = { Text("Minimum due (₱, optional)") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().keepInView(),
         )
     }
 
