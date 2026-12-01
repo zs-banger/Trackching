@@ -216,6 +216,7 @@ private fun MainShell(
     var checkingIn by remember { mutableStateOf(false) }
     var reporting by remember { mutableStateOf(false) } // the REPORTS sheet (P4-8)
     var iouReporting by remember { mutableStateOf(false) } // the IOU REPORTS sheet (v59)
+    var screenReporting by remember { mutableStateOf<Tab?>(null) } // REPORTS on Events or Categories (P7-9, P7-10)
     val today = rememberToday() // audit #5: moves on at midnight and when the app comes back
     val dueCount by remember(ledger, today) { ledger.dueCount(today) }.collectAsState(initial = 0)
     val overdue by remember(ledger, today) { ledger.overdueCount(today) }.collectAsState(initial = 0)
@@ -282,10 +283,21 @@ private fun MainShell(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Wordmark(Modifier.weight(1f))
-                    // P4-8, v59: Reports on Transactions (things waiting for an OK) and on IOUs (overdue).
-                    val reportsBadge = if (tab == Tab.Ious) overdue else dueCount
-                    if ((tab == Tab.Transactions || tab == Tab.Ious) && pages.isEmpty()) {
-                        IconButton(onClick = { if (tab == Tab.Ious) iouReporting = true else reporting = true }) {
+                    // P4-8, v59: Reports on Transactions (things waiting for an OK), IOUs (overdue),
+                    // and Events and Categories (P7-9, P7-10).
+                    val reportsBadge = when (tab) {
+                        Tab.Ious -> overdue
+                        Tab.Transactions -> dueCount
+                        else -> 0
+                    }
+                    if (tab != Tab.Home && pages.isEmpty()) {
+                        IconButton(onClick = {
+                            when (tab) {
+                                Tab.Ious -> iouReporting = true
+                                Tab.Transactions -> reporting = true
+                                else -> screenReporting = tab
+                            }
+                        }) {
                             BadgedBox(badge = { if (reportsBadge > 0) Badge(Modifier.clearAndSetSemantics {}) { Text("$reportsBadge") } }) {
                                 Icon(
                                     painterResource(Res.drawable.ic_chart),
@@ -418,7 +430,7 @@ private fun MainShell(
                                         snackbar.currentSnackbarData?.dismiss()
                                         editing = ledger.get(target.id)
                                     }
-                                    InsightTarget.MonthReview -> open(Page.MonthReview("Home"))
+                                    InsightTarget.MonthReview -> open(Page.MonthReview("Home", back = 1)) // "October is in": last month
                                     InsightTarget.Backup -> open(Page.Settings)
                                 }
                             },
@@ -539,9 +551,14 @@ private fun MainShell(
                     )
                     is Page.MonthReview -> MonthReviewScreen(
                         ledger,
+                        tab = page.tab,
                         from = page.from,
+                        startBack = page.back,
                         onBack = ::back,
                         onOpenPeriod = { bucket, tab -> open(Page.PeriodHistory(bucket, tab, from = "Month in review")) },
+                        onOpenEvent = { id -> open(Page.EventDetail(id, from = "Month in review")) },
+                        onOpenCategory = { id, kind -> open(Page.CategoryDetail(id, kind)) },
+                        onOpenIou = { id -> open(Page.IouDetail(id, from = "Month in review")) },
                     )
                     is Page.PeriodHistory -> TransactionsScreen(
                         ledger,
@@ -655,9 +672,20 @@ private fun MainShell(
                 IouReportsSheet(
                     overdue = overdue,
                     onDueSoon = { iouReporting = false; open(Page.DueSoon) },
-                    onMonthReview = { iouReporting = false; open(Page.MonthReview("IOUs")) },
+                    onMonthReview = { iouReporting = false; open(Page.MonthReview("IOUs", ReviewTab.Ious)) },
                     onInterestRecord = { iouReporting = false; open(Page.InterestRecord) },
                     onDismiss = { iouReporting = false },
+                )
+            }
+            screenReporting?.let { on ->
+                val events = on == Tab.Events
+                ScreenReportsSheet(
+                    subtitle = if (events) "A review of this month’s events so far" else "This month’s amounts by group and category, against last month",
+                    onMonthReview = {
+                        screenReporting = null
+                        open(Page.MonthReview(on.label, if (events) ReviewTab.Events else ReviewTab.Categories))
+                    },
+                    onDismiss = { screenReporting = null },
                 )
             }
             if (checkingIn) {

@@ -37,7 +37,7 @@ sealed interface Page {
     data class PeriodHistory(val bucket: Bucket, val tab: TypeTab, val from: String = "Income vs Expenses") : Page
 
     /** P6-2: Month in review, from either Reports sheet. `from` is where Back returns to ("Transactions" or "IOUs"). */
-    data class MonthReview(val from: String) : Page
+    data class MonthReview(val from: String, val tab: ReviewTab = ReviewTab.Transactions, val back: Int = 0) : Page
 
     /** One event's screen. `from` is where Back returns to, for its label ("Events" or "Home"). */
     data class EventDetail(val id: Long, val from: String) : Page

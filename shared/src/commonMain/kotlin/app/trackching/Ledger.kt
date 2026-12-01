@@ -662,6 +662,12 @@ class Ledger(private val db: TrackchingDatabase) {
     fun eventsWithTotals(): Flow<List<WithTotals>> =
         db.eventQueries.withTotals().asFlow().mapToList(Dispatchers.Default)
 
+    /** P7-9: every income and expense tagged to an event. Re-sent when a transaction changes. */
+    fun eventMoves(): Flow<List<EventMove>> =
+        db.eventQueries.eventMoves().asFlow().mapToList(Dispatchers.Default).map { rows ->
+            rows.mapNotNull { r -> r.event_id?.let { EventMove(it, r.kind, r.occurred_at, r.centavos) } }
+        }
+
     /** Tags a transaction to an event, or clears the tag with null. (The screen uses this in P1-16.) */
     fun tagEvent(txnId: Long, eventId: Long?) {
         db.txnQueries.setEvent(eventId, txnId)
@@ -726,6 +732,8 @@ class Ledger(private val db: TrackchingDatabase) {
                         it.centavos, interestFrom(it.interest_kind, it.interest_value),
                         LocalDate.parse(it.opened_on), it.due_on?.let { d -> LocalDate.parse(d) },
                     ),
+                    person = it.person,
+                    whatFor = it.what_for,
                 )
             } to payments.map { ReviewPayment(it.iou_id, it.occurred_at, Paid(it.principal_centavos, it.interest_centavos)) }
         }
