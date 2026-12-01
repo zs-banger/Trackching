@@ -102,7 +102,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         BackLink(backTo, onBack)
-        StickerTitle("Settings")
+        StickerTitle("Settings", start = 0.dp)
 
         // P4-19: grouped cards, each setting with a line under it.
         BoxedSection("Appearance", Modifier.padding(top = 8.dp)) {
