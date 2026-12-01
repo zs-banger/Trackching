@@ -72,6 +72,11 @@ expensesByEvent:
 SELECT event_id, occurred_at, centavos FROM txn
 WHERE event_id IS NOT NULL AND kind = 'EXPENSE';
 
+-- P7-9: every income and expense tagged to an event, for the events' Month in review.
+eventMoves:
+SELECT event_id, kind, occurred_at, centavos FROM txn
+WHERE event_id IS NOT NULL AND kind IN ('EXPENSE', 'INCOME');
+
 -- Runs of occasional events (P3-19).
 
 runsOf:

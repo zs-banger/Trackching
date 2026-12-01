@@ -30,7 +30,7 @@ fun ReportsSheet(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            ReportCard(MonthReviewTitle, MonthReviewSubtitle, onClick = onMonthReview)
+            ReportCard(MonthReviewTitle, "A review of this month’s transactions so far", onClick = onMonthReview)
             ReportCard("Income vs Expenses", "Month by month, side by side", onClick = onIncomeVsExpenses)
             ReportCard(
                 "Pending transactions",
@@ -65,14 +65,29 @@ fun IouReportsSheet(
                 badge = overdue,
                 onClick = onDueSoon,
             )
-            ReportCard(MonthReviewTitle, MonthReviewSubtitle, onClick = onMonthReview)
+            ReportCard(MonthReviewTitle, "Payments made and received this month, and new IOUs", onClick = onMonthReview)
             ReportCard("Interest record", "Interest earned and paid, month by month", onClick = onInterestRecord)
         }
     }
 }
 
+/**
+ * REPORTS from the chart icon on Events and on Categories (P7-9, P7-10, v59): that screen's Month in review.
+ * [subtitle] says what it reviews.
+ */
+@Composable
+fun ScreenReportsSheet(subtitle: String, onMonthReview: () -> Unit, onDismiss: () -> Unit) {
+    TrackchingSheet(title = "Reports", onDismiss = onDismiss) { _ ->
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ReportCard(MonthReviewTitle, subtitle, onClick = onMonthReview)
+        }
+    }
+}
+
 private const val MonthReviewTitle = "Month in review"
-private const val MonthReviewSubtitle = "Last month on one screen: in, out, and where it went"
 
 @Composable
 private fun ReportCard(title: String, subtitle: String, badge: Int = 0, onClick: () -> Unit) {

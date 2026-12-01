@@ -96,7 +96,7 @@ fun vsMonthBefore(review: MonthReview, kind: AmountKind): VsLastMonth? {
 }
 
 /** One IOU, for Month in review. Holding money is left out: it was never lent or borrowed. */
-data class ReviewIou(val id: Long, val kind: IouKind, val terms: IouTerms)
+data class ReviewIou(val id: Long, val kind: IouKind, val terms: IouTerms, val person: String = "", val whatFor: String = "")
 
 /** One payment on an IOU, with when it was made. */
 data class ReviewPayment(val iouId: Long, val occurredAt: Long, val paid: Paid)

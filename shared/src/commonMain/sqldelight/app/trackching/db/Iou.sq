@@ -173,9 +173,11 @@ JOIN iou i ON i.id = ip.iou_id;
 
 -- P6-2 Month in review: every IOU that was lent or borrowed, and every payment with its date.
 reviewIous:
-SELECT id, kind, centavos, opened_on, due_on, interest_kind, interest_value
-FROM iou
-WHERE kind <> 'HOLDING';
+SELECT i.id, i.kind, i.centavos, i.opened_on, i.due_on, i.interest_kind, i.interest_value,
+       p.name AS person, i.what_for -- P7-11: who and what for, for the IOUs' Month in review
+FROM iou i
+JOIN person p ON p.id = i.person_id
+WHERE i.kind <> 'HOLDING';
 
 reviewPayments:
 SELECT ip.iou_id, t.occurred_at, ip.principal_centavos, ip.interest_centavos
