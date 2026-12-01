@@ -47,6 +47,9 @@ fun Keypad(
     saveEnabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    // P7-2: never under Android's keyboard. It comes back when the keyboard closes,
+    // e.g. after tapping the amount (see TxnSheet) or the Back gesture.
+    if (keyboardOpen()) return
     val c = TrackchingTheme.colors
     Row(
         modifier

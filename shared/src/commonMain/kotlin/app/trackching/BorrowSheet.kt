@@ -67,7 +67,7 @@ fun BorrowSheet(ledger: Ledger, card: CreditAccounts, onDismiss: () -> Unit, onB
                 label = { Text("Amount borrowed (₱)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
             Label("Went into")
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -79,7 +79,7 @@ fun BorrowSheet(ledger: Ledger, card: CreditAccounts, onDismiss: () -> Unit, onB
                 label = { Text("Name (optional)") },
                 placeholder = { Text("Cash loan") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
             Label("Payments")
             PaymentsFields(form.plan, LoanCounts, onPickFirst = { pickingFirstDue = true })

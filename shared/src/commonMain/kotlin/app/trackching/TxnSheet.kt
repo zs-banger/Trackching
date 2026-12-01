@@ -1,6 +1,7 @@
 package app.trackching
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -129,8 +131,13 @@ fun TxnSheet(
             modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp),
         )
 
+        // P7-2: tapping the amount closes the keyboard, so the keypad comes back.
+        val focus = LocalFocusManager.current
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClickLabel = "Type the amount") { focus.clearFocus() }
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Amount(form.centavos, form.kind, maxFontSize = 40.sp, alwaysShow = true)
@@ -197,7 +204,7 @@ fun TxnSheet(
                     supportingText = { Text("${form.note.length} / $NoteMaxLength") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().keepInView(),
                 )
             }
             // P4-21: InstaPay and the like. Not on repeats yet: each one would need its own fee.
@@ -213,7 +220,7 @@ fun TxnSheet(
                         },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().keepInView(),
                     )
                 }
             }
@@ -369,7 +376,7 @@ private fun CardPlanFields(plan: CardPlanForm, price: Long, onPickFirst: () -> U
             label = { Text("What is it? (optional)") },
             placeholder = { Text("e.g. Earphones") },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().keepInView(),
         )
         PaymentsFields(plan, CardPlanCounts, onPickFirst)
         val payments = plan.payments
@@ -402,7 +409,7 @@ internal fun PaymentsFields(plan: CardPlanForm, counts: List<Int>, onPickFirst: 
                 label = { Text("Each payment (₱)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
         } else {
             plan.amounts.indices.forEach { i ->
@@ -412,7 +419,7 @@ internal fun PaymentsFields(plan: CardPlanForm, counts: List<Int>, onPickFirst: 
                     label = { Text("Payment ${i + 1} (₱)") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().keepInView(),
                 )
             }
         }

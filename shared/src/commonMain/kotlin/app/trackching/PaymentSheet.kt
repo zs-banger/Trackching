@@ -61,7 +61,7 @@ fun PaymentSheet(ledger: Ledger, iouId: Long, onDismiss: () -> Unit, onSaved: (p
                 label = { Text("Amount (₱)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Chip(
@@ -87,7 +87,7 @@ fun PaymentSheet(ledger: Ledger, iouId: Long, onDismiss: () -> Unit, onSaved: (p
                     supportingText = { Text("₱ ${formatCentavos(context.interestDue)} of interest is due. Leave blank to pay interest first.") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().keepInView(),
                 )
             }
 

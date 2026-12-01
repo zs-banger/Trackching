@@ -59,7 +59,7 @@ fun CategorySheet(ledger: Ledger, onDismiss: () -> Unit) {
                 placeholder = { Text("e.g. Health") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
 
             Label("Under")

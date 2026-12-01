@@ -242,7 +242,7 @@ private fun InlineCharge(ledger: Ledger, card: CreditAccounts, onSaved: (txnId: 
             isError = bad,
             supportingText = { Text(if (bad) "The amount must be a number, like 350.00" else chargeNote(card.name)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().keepInView(),
         )
         SaveBlock("SAVE CHARGE", enabled = canSave) {
             if (saved || centavos <= 0) return@SaveBlock
@@ -282,7 +282,7 @@ private fun EditCreditSheet(ledger: Ledger, card: CreditAccounts, onDismiss: () 
                 label = { Text("Name") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
             Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AccountColors.forEach { option ->
@@ -305,7 +305,7 @@ private fun EditCreditSheet(ledger: Ledger, card: CreditAccounts, onDismiss: () 
                 supportingText = { Text("The day of the month the bill is due, like 15") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
             OutlinedTextField(
                 value = minimum,
@@ -313,7 +313,7 @@ private fun EditCreditSheet(ledger: Ledger, card: CreditAccounts, onDismiss: () 
                 label = { Text("Minimum due (₱, optional)") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepInView(),
             )
             Text(problem ?: "", color = c.expense, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             SaveBlock("SAVE", enabled = canSave) {
