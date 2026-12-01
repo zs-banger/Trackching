@@ -39,8 +39,8 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         // P5-5: the one place the version lives. Each release: versionCode + 1 (Android only installs a higher
         // number over a lower one), versionName as MAJOR.MINOR.PATCH, a CHANGELOG entry, and a matching vX.Y.Z tag.
-        versionCode = 5
-        versionName = "1.1.0"
+        versionCode = 6
+        versionName = "1.2.0"
     }
     packaging {
         resources {

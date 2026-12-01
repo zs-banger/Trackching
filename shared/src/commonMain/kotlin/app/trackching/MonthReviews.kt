@@ -13,12 +13,7 @@ import kotlinx.datetime.minus
  */
 
 /** Which tab's Month in review: each one shows only its own part of the month, as in v59. */
-enum class ReviewTab(val backLabel: String) {
-    Transactions("Transactions"),
-    Events("Events"),
-    Categories("Categories"),
-    Ious("IOUs"),
-}
+enum class ReviewTab { Transactions, Events, Categories, Ious }
 
 /**
  * What a month is compared with. This month so far: the same days of last month (P6-3), so it's fair.

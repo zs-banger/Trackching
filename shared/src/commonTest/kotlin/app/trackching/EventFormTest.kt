@@ -91,9 +91,9 @@ class EventFormTest {
     @Test
     fun editKnowsTheKind() {
         val start = LocalDate(2026, 10, 1)
-        assertEquals(EventKind.OneTime, kindOf(EventRow(1, "Trip", start, null, 0, null, false)))
-        assertEquals(EventKind.Repeating, kindOf(EventRow(2, "Workday", start, null, 0, EventRepeat(1, RepeatUnit.DAY), false)))
-        assertEquals(EventKind.Occasional, kindOf(EventRow(3, "Date day", start, start, 0, null, true)))
+        assertEquals(EventKind.OneTime, eventKindOf(EventRow(1, "Trip", start, null, 0, null, false)))
+        assertEquals(EventKind.Repeating, eventKindOf(EventRow(2, "Workday", start, null, 0, EventRepeat(1, RepeatUnit.DAY), false)))
+        assertEquals(EventKind.Occasional, eventKindOf(EventRow(3, "Date day", start, start, 0, null, true)))
     }
 
     @Test

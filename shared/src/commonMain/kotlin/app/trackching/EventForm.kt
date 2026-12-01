@@ -16,7 +16,7 @@ enum class EventKind(val label: String, val hint: String) {
 }
 
 /** The kind an event already is, for Edit event (P7-13). A daily is Repeating. */
-fun kindOf(event: EventRow): EventKind = when {
+fun eventKindOf(event: EventRow): EventKind = when {
     event.occasional -> EventKind.Occasional
     event.repeat != null -> EventKind.Repeating
     else -> EventKind.OneTime
