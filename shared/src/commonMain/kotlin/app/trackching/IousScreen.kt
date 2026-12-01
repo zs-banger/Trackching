@@ -64,6 +64,8 @@ fun IousScreen(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item(key = "title") { StickerTitle("IOUs") }
         // P4-15: three tab cards, each with its total, so all three show at once.
+        // P7-3: every item under the tabs has 8 dp above and below it, so the first one
+        // (Credit accounts, People or the empty message) always starts the same distance down.
         item(key = "tabs") {
             Row(
                 Modifier.fillMaxWidth().selectableGroup().padding(start = 16.dp, end = 16.dp, top = 16.dp),
@@ -76,13 +78,13 @@ fun IousScreen(
         }
         if (view.people.isEmpty() && !showCredit) {
             item(key = "empty") {
-                EmptyState(emptyMessage(kind), newLabel(kind), { onNew(kind) }, Modifier.padding(horizontal = 16.dp))
+                EmptyState(emptyMessage(kind), newLabel(kind), { onNew(kind) }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
         }
         // P3-12, P4-15: cards and lenders come first under I owe.
         if (showCredit) {
             item(key = "credit") {
-                BoxedSection("Credit accounts", Modifier.padding(horizontal = 16.dp)) {
+                BoxedSection("Credit accounts", Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     credit.forEach { card ->
                         CreditRow(card, today, plans.filter { it.accountId == card.id }, onClick = { onOpenCredit(card.id) })
                     }
