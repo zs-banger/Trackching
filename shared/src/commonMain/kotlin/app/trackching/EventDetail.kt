@@ -40,5 +40,5 @@ fun EventForm.loadFrom(event: EventRow) {
     repeatUnit = event.repeat?.unit
     repeatEvery = event.repeat?.every ?: 1
     occasional = event.occasional
-    kind = kindOf(event) // P7-13: Edit event shows it and skips the choice
+    kind = eventKindOf(event) // P7-13: Edit event shows it and skips the choice
 }
