@@ -28,7 +28,7 @@ const val UpdateCheckEveryMillis = 24L * 60 * 60 * 1000
 /**
  * A release on GitHub: its version without the "v" (1.1.0), its page, its notes (the CHANGELOG entry the
  * release workflow puts there), and the size of its `trackching-X.Y.Z.apk` in bytes. Null size: no APK
- * with that name, so there's nothing to download and no UPDATE box (P6-9). The APK's link and digest are for P6-10.
+ * with that name, so there's nothing to download and no update line (P6-9). The APK's link and digest are for P6-10.
  */
 data class Release(
     val version: String,
@@ -131,6 +131,31 @@ fun updateToShow(settings: Map<String, String>, installed: String): Release? {
     )
 }
 
+/**
+ * P7-12: the update as a HEADS UP line, first in Soon. It's built from the saved check ([updateToShow]),
+ * so it's gone once that version is installed, after Later, or with update checks off.
+ * Its detail follows the download, so you can close the sheet and still see how it's going.
+ */
+fun updateInsight(update: Release, state: InstallState = InstallState.Idle): Insight = Insight(
+    key = "${InsightRule.Update.id}:${update.version}",
+    rule = InsightRule.Update,
+    title = "Trackching ${update.version} is out",
+    detail = when (state) {
+        InstallState.Idle -> "${downloadSize(update.apkSize ?: 0)} · see what's new"
+        is InstallState.Downloading -> state.percent?.let { "Downloading… $it%" } ?: "Downloading…"
+        InstallState.Checking -> "Checking the download…"
+        InstallState.NeedsPermission -> "Needs your OK to install"
+        InstallState.Installing -> "Installing…"
+        is InstallState.Failed -> "The download didn't work · try again"
+    },
+    target = InsightTarget.Update,
+    order = Long.MIN_VALUE, // before every other Soon line
+)
+
+/** Heads up's lines with the update line in its place, or as they are when there's no update. */
+fun withUpdate(lines: List<Insight>, update: Insight?): List<Insight> =
+    if (update == null) lines else (lines + update).sortedWith(InsightOrder)
+
 /** "3.1 MB", or "850 KB" under a megabyte. Megabytes of 1,000,000 bytes, like Android's own Files app. */
 fun downloadSize(bytes: Long): String {
     if (bytes < 1_000_000) return "${(bytes + 500) / 1_000} KB"
@@ -150,11 +175,11 @@ fun noteLines(notes: String): List<NoteLine> = notes.lines().map { it.trim() }.f
     }
 }
 
-/** P6-9, Dev app only: a made-up update, so the UPDATE box can be tried without going online. */
+/** P6-9, Dev app only: a made-up update, so the update line can be tried without going online. */
 val FakeRelease = Release(
     version = "99.0.0",
     pageUrl = "$PublicCodeUrl/releases",
-    notes = "### Added\n- A made-up feature, to try the UPDATE box.\n\n### Fixed\n- A made-up fix.",
+    notes = "### Added\n- A made-up feature, to try the update line.\n\n### Fixed\n- A made-up fix.",
     apkSize = 3_145_728,
 )
 

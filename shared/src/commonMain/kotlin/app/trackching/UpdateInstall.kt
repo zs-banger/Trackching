@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 
-/** P6-10: where downloading and installing an update is up to. Home's UPDATE box shows each one. */
+/** P6-10: where downloading and installing an update is up to. The update sheet and its HEADS UP line show each one (P7-12). */
 sealed interface InstallState {
     /** Nothing going on: the box offers Download. */
     data object Idle : InstallState
@@ -48,7 +48,7 @@ interface UpdateInstaller {
 @Composable
 expect fun rememberUpdateInstaller(): UpdateInstaller
 
-/** What the UPDATE box says when something stops an install. Each one says which check failed, in plain words. */
+/** What the update sheet says when something stops an install. Each one says which check failed, in plain words. */
 object InstallProblem {
     const val NoFile = "This is a made-up update, so there's nothing to download."
     const val Network = "Couldn't download the update. Check your connection and try again."
@@ -92,6 +92,6 @@ fun installProblem(
 /** P6-10: offer Back up first when the last backup is more than this many days old, or there's none. */
 const val BackUpBeforeUpdateDays = 7
 
-/** True when the UPDATE box should offer Back up first: no backup yet, or the last one is over a week old. */
+/** True when the update sheet should offer Back up first: no backup yet, or the last one is over a week old. */
 fun backUpFirst(last: LocalDate?, today: LocalDate): Boolean =
     last == null || last.daysUntil(today) > BackUpBeforeUpdateDays

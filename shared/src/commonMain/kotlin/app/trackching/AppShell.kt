@@ -432,6 +432,7 @@ private fun MainShell(
                                     }
                                     InsightTarget.MonthReview -> open(Page.MonthReview("Home", back = 1)) // "October is in": last month
                                     InsightTarget.Backup -> open(Page.Settings)
+                                    InsightTarget.Update -> Unit // Home opens the update sheet itself (P7-12)
                                 }
                             },
                             showUndo = ::showUndo,
