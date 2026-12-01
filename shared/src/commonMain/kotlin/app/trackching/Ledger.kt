@@ -1584,11 +1584,11 @@ class Ledger(private val db: TrackchingDatabase) {
         }
     }
 
-    /** P6-9: the `updates_` settings, re-sent whenever one changes, so Home's UPDATE box shows up right after a check. */
+    /** P6-9: the `updates_` settings, re-sent whenever one changes, so Home's update line shows up right after a check. */
     fun updateSettings(): Flow<Map<String, String>> =
         db.settingQueries.updateSettings().asFlow().mapToList(Dispatchers.Default).map { rows -> rows.associate { it.key to it.value_ } }
 
-    /** P6-9: Later on the UPDATE box. Hidden until a version newer than [version] is out. */
+    /** P6-9, P7-12: Later in the update sheet, or dismissing its HEADS UP line. Hidden until a version newer than [version] is out. */
     fun updateLater(version: String) {
         db.settingQueries.put("updates_later", version)
     }

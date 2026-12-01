@@ -100,21 +100,35 @@ fun HomeScreen(
     LaunchedEffect(history, balances, settings, iouRows, waiting, today, hidden) {
         headsUp = withContext(Dispatchers.Default) { ledger.headsUp(today, zone, hidden) }
     }
+    // P7-12: a new version is a HEADS UP line, not its own box. Its detail follows the download.
+    val updateLine = update?.let { updateInsight(it, installState) }
+    val lines = remember(headsUp, updateLine) { withUpdate(headsUp, updateLine) }
     // P6-7: counts a line as shown each time Home shows it in the top 3.
-    val topKeys = headsUp.take(HeadsUpShown).map { it.key }
+    val topKeys = lines.take(HeadsUpShown).map { it.key }
     LaunchedEffect(topKeys) {
-        val top = headsUp.take(HeadsUpShown)
+        val top = lines.take(HeadsUpShown)
         withContext(Dispatchers.Default) { top.forEach { ledger.countInsight(it.rule, Counted.Shown) } }
     }
     fun openLine(line: Insight) {
         ledger.countInsight(line.rule, Counted.Tapped)
         seeingAll = false
-        onHeadsUp(line.target)
+        if (line.target == InsightTarget.Update) readingNotes = true else onHeadsUp(line.target)
     }
     fun dismissLine(line: Insight) {
+        if (line.rule == InsightRule.Update && update != null) {
+            // Works like Later: hidden until a newer version is out.
+            ledger.updateLater(update.version)
+            ledger.countInsight(line.rule, Counted.Dismissed)
+            if (lines.size == 1) seeingAll = false
+            showUndo("Dismissed") {
+                ledger.updateLater("")
+                ledger.countInsight(line.rule, Counted.Dismissed, by = -1)
+            }
+            return
+        }
         ledger.dismissInsight(line, today)
         headsUp = headsUp - line // gone right away; the next work-out agrees
-        if (headsUp.isEmpty()) seeingAll = false
+        if (lines.size == 1) seeingAll = false
         showUndo("Dismissed") { ledger.undoDismissInsight(line) }
     }
 
@@ -124,23 +138,22 @@ fun HomeScreen(
     ) {
         TotalBalance(totalBalance(balances), onOpenAccounts)
 
-        HeadsUpBox(headsUp, onOpen = ::openLine, onDismiss = ::dismissLine, onSeeAll = { seeingAll = true })
-        if (seeingAll) HeadsUpSheet(headsUp, onOpen = ::openLine, onDismiss = ::dismissLine, onClose = { seeingAll = false })
+        HeadsUpBox(lines, onOpen = ::openLine, onDismiss = ::dismissLine, onSeeAll = { seeingAll = true })
+        if (seeingAll) HeadsUpSheet(lines, onOpen = ::openLine, onDismiss = ::dismissLine, onClose = { seeingAll = false })
 
-        if (update != null) {
-            UpdateBox(
+        if (update != null && readingNotes) {
+            UpdateSheet(
                 update,
                 installState,
                 backUpFirst = remember(today) { backUpFirst(ledger.lastBackup(), today) },
-                onWhatsNew = { readingNotes = true },
-                onLater = { ledger.updateLater(update.version) },
+                onLater = { readingNotes = false; ledger.updateLater(update.version) },
                 onDownload = { installer.start(update) },
-                onBackUp = onOpenSettings,
+                onBackUp = { readingNotes = false; onOpenSettings() },
                 onCancel = { installer.cancel() },
                 onAllow = { installer.allow() },
-                onDismiss = { installer.dismiss() },
+                onOk = { installer.dismiss() },
+                onDismiss = { readingNotes = false },
             )
-            if (readingNotes) WhatsNewSheet(update, onDismiss = { readingNotes = false })
         }
 
         BoxedSection("What's up!") {
@@ -183,89 +196,23 @@ fun HomeScreen(
 }
 
 /**
- * P6-9, P6-10: a new version is out. What's new, Later (until the next version), or Download,
- * which then shows how the download and install are going.
+ * P6-9, P6-10, P7-12: the update sheet, opened from its HEADS UP line. What's new in the version
+ * (its CHANGELOG entry), then Later or Download, and how the download and install are going.
+ * Closing it doesn't stop a download: the line keeps showing how far it got.
  */
 @Composable
-private fun UpdateBox(
+private fun UpdateSheet(
     update: Release,
     state: InstallState,
     backUpFirst: Boolean,
-    onWhatsNew: () -> Unit,
     onLater: () -> Unit,
     onDownload: () -> Unit,
     onBackUp: () -> Unit,
     onCancel: () -> Unit,
     onAllow: () -> Unit,
+    onOk: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val c = TrackchingTheme.colors
-    BoxedSection("Update") {
-        Text("Trackching ${update.version} is out", color = c.ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-        when (state) {
-            InstallState.Idle -> {
-                Text(
-                    "${downloadSize(update.apkSize ?: 0)} download. Turn off update checks in Settings › About.",
-                    color = c.ink2,
-                    fontSize = 13.sp,
-                )
-                if (backUpFirst) {
-                    Text("Your last backup is over a week old. Back up first, just in case.", color = c.orangeInk, fontSize = 13.sp)
-                    StickerAction("Back up first", size = StickerSize.Medium, onClick = onBackUp)
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StickerAction("What's new", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onWhatsNew)
-                    StickerAction("Later", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onLater)
-                    StickerAction("Download", primary = true, modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onDownload)
-                }
-            }
-            is InstallState.Downloading -> {
-                Text(state.percent?.let { "Downloading… $it%" } ?: "Downloading…", color = c.ink2, fontSize = 13.sp)
-                val percent = state.percent
-                if (percent == null) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = c.orange, trackColor = c.line)
-                } else {
-                    LinearProgressIndicator(
-                        progress = { percent / 100f },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = c.orange,
-                        trackColor = c.line,
-                    )
-                }
-                StickerAction("Cancel", size = StickerSize.Medium, onClick = onCancel)
-            }
-            InstallState.Checking -> Text("Checking the download…", color = c.ink2, fontSize = 13.sp)
-            InstallState.NeedsPermission -> {
-                Text(
-                    "To install it, Android needs you to allow Trackching to install apps. You only do this once. " +
-                        "Turn on Allow from this source, then come back.",
-                    color = c.ink2,
-                    fontSize = 13.sp,
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StickerAction("Cancel", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onCancel)
-                    StickerAction("Allow", primary = true, modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onAllow)
-                }
-            }
-            InstallState.Installing -> Text(
-                "Android will ask you to install it. Your data and settings stay as they are.",
-                color = c.ink2,
-                fontSize = 13.sp,
-            )
-            is InstallState.Failed -> {
-                Text(state.why, color = c.orangeInk, fontSize = 13.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StickerAction("OK", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onDismiss)
-                    StickerAction("Try again", primary = true, modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onDownload)
-                }
-            }
-        }
-    }
-}
-
-/** P6-9: the release notes, which are the version's CHANGELOG entry. */
-@Composable
-private fun WhatsNewSheet(update: Release, onDismiss: () -> Unit) {
     val c = TrackchingTheme.colors
     val lines = remember(update.notes) { noteLines(update.notes) }
     TrackchingSheet(title = "What's new in ${update.version}", onDismiss = onDismiss) { _ ->
@@ -284,6 +231,82 @@ private fun WhatsNewSheet(update: Release, onDismiss: () -> Unit) {
                     fontSize = 15.sp,
                     fontWeight = if (line.heading) FontWeight.Bold else FontWeight.Normal,
                 )
+            }
+            Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                UpdateActions(update, state, backUpFirst, onLater, onDownload, onBackUp, onCancel, onAllow, onOk)
+            }
+        }
+    }
+}
+
+/** The bottom of the update sheet: Later and Download, then the download's progress, a question or what went wrong. */
+@Composable
+private fun UpdateActions(
+    update: Release,
+    state: InstallState,
+    backUpFirst: Boolean,
+    onLater: () -> Unit,
+    onDownload: () -> Unit,
+    onBackUp: () -> Unit,
+    onCancel: () -> Unit,
+    onAllow: () -> Unit,
+    onOk: () -> Unit,
+) {
+    val c = TrackchingTheme.colors
+    when (state) {
+        InstallState.Idle -> {
+            Text(
+                "${downloadSize(update.apkSize ?: 0)} download. Turn off update checks in Settings › About.",
+                color = c.ink2,
+                fontSize = 13.sp,
+            )
+            if (backUpFirst) {
+                Text("Your last backup is over a week old. Back up first, just in case.", color = c.orangeInk, fontSize = 13.sp)
+                StickerAction("Back up first", size = StickerSize.Medium, onClick = onBackUp)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StickerAction("Later", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onLater)
+                StickerAction("Download", primary = true, modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onDownload)
+            }
+        }
+        is InstallState.Downloading -> {
+            Text(state.percent?.let { "Downloading… $it%" } ?: "Downloading…", color = c.ink2, fontSize = 13.sp)
+            val percent = state.percent
+            if (percent == null) {
+                LinearProgressIndicator(Modifier.fillMaxWidth(), color = c.orange, trackColor = c.line)
+            } else {
+                LinearProgressIndicator(
+                    progress = { percent / 100f },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = c.orange,
+                    trackColor = c.line,
+                )
+            }
+            StickerAction("Cancel", size = StickerSize.Medium, onClick = onCancel)
+        }
+        InstallState.Checking -> Text("Checking the download…", color = c.ink2, fontSize = 13.sp)
+        InstallState.NeedsPermission -> {
+            Text(
+                "To install it, Android needs you to allow Trackching to install apps. You only do this once. " +
+                    "Turn on Allow from this source, then come back.",
+                color = c.ink2,
+                fontSize = 13.sp,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StickerAction("Cancel", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onCancel)
+                StickerAction("Allow", primary = true, modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onAllow)
+            }
+        }
+        InstallState.Installing -> Text(
+            "Android will ask you to install it. Your data and settings stay as they are.",
+            color = c.ink2,
+            fontSize = 13.sp,
+        )
+        is InstallState.Failed -> {
+            Text(state.why, color = c.orangeInk, fontSize = 13.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StickerAction("OK", modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onOk)
+                StickerAction("Try again", primary = true, modifier = Modifier.weight(1f), size = StickerSize.Medium, onClick = onDownload)
             }
         }
     }

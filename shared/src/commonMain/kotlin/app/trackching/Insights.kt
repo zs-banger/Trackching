@@ -24,6 +24,7 @@ enum class InsightRule(val id: String, val tier: Tier) {
     Overdue("overdue", Tier.ActNow), // R1
     DueToday("due-today", Tier.ActNow), // R2
     BelowZero("below-zero", Tier.ActNow), // R3
+    Update("update", Tier.Soon), // P7-12: a new version is out, first in Soon
     DueSoon("due-soon", Tier.Soon), // R4
     RunningLow("running-low", Tier.Soon), // R5
     CategoryAbove("above-usual", Tier.Patterns), // R6
@@ -47,6 +48,8 @@ sealed interface InsightTarget {
     data class Transaction(val id: Long) : InsightTarget
     data object MonthReview : InsightTarget
     data object Backup : InsightTarget
+    /** P7-12: Home opens the update sheet itself: What's new, Later and Download. */
+    data object Update : InsightTarget
 }
 
 /**

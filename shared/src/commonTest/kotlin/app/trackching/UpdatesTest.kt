@@ -100,6 +100,36 @@ class UpdatesTest {
         assertEquals("1.2.0", updateToShow(saved + ("updates_later" to "1.1.0") + ("updates_latest" to "1.2.0"), "1.0.3")?.version)
     }
 
+    // P7-12: the update is a HEADS UP line, built from the saved check.
+
+    @Test fun theUpdateLineComesFromTheSavedCheck() {
+        val line = updateToShow(saved, "1.0.3")?.let { updateInsight(it) }
+        assertEquals("update:1.1.0", line?.key)
+        assertEquals("Trackching 1.1.0 is out", line?.title)
+        assertEquals("3.0 MB · see what's new", line?.detail)
+        assertEquals(InsightTarget.Update, line?.target)
+        assertEquals(Tier.Soon, line?.tier)
+    }
+
+    @Test fun theUpdateLineGoesOnceThatVersionIsInstalled() =
+        assertNull(updateToShow(saved, "1.1.0")?.let { updateInsight(it) })
+
+    @Test fun theUpdateLineFollowsTheDownload() {
+        val release = updateToShow(saved, "1.0.3")!!
+        assertEquals("Downloading… 40%", updateInsight(release, InstallState.Downloading(40)).detail)
+        assertEquals("Downloading…", updateInsight(release, InstallState.Downloading(null)).detail)
+    }
+
+    @Test fun theUpdateLineIsFirstInSoon() {
+        fun line(key: String, rule: InsightRule) = Insight(key, rule, key, "", InsightTarget.Ious)
+        val overdue = line("overdue:iou-1", InsightRule.Overdue)
+        val dueSoon = line("due-soon:iou-2", InsightRule.DueSoon)
+        val backup = line("backup:none", InsightRule.Backup)
+        val update = updateInsight(updateToShow(saved, "1.0.3")!!)
+        assertEquals(listOf(overdue, update, dueSoon, backup), withUpdate(listOf(overdue, dueSoon, backup), update))
+        assertEquals(listOf(overdue), withUpdate(listOf(overdue), null))
+    }
+
     @Test fun downloadSizes() {
         assertEquals("3.1 MB", downloadSize(3_145_728))
         assertEquals("15.0 MB", downloadSize(14_960_000))
