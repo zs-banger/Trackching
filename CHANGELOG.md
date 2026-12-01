@@ -5,6 +5,26 @@ and versions follow [Semantic Versioning](https://semver.org/): MAJOR.MINOR.PATC
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-01
+
+### Added
+- Month in review for each tab, from that tab's Reports sheet, as in the design. Transactions: net, expenses, income and savings rate against the same days of last month, then the top 5 expenses. Events: spent and earned on events, events against everyday spending, and the top 5 events. Categories: each group and category against last month. IOUs: what you paid back and received, each payment, and each new IOU. ‹ › go to other months.
+- Events and Categories now have a Reports button, with their Month in review.
+- New event asks what kind it is first: One-time, Repeating or Occasional. Then it shows only that kind's fields. ‹ Kind goes back and keeps what you typed.
+- An empty Repeating, Occasional or One-time box on Events has a button to add one of that kind.
+
+### Changed
+- A new version now shows as a line in Heads up instead of its own UPDATE box. Tap it for what's new, Later and Download. Dismissing it works like Later.
+- Events shows all four boxes on every tab, even empty ones, and each empty box says what it's for.
+- Accounts: Total balance shows how much is yours and how much you hold for others. Net worth and the account rows match the design.
+- Categories matches the design: group tabs, one box per group, and each main category with its subcategories under it.
+- Every bar is black with an orange outline.
+
+### Fixed
+- The keyboard and the keypad no longer cover the field you're typing in, and fields low on the screen scroll into view.
+- Back links like "‹ Home" and the Settings title line up with the left edge.
+- On IOUs, the first card no longer jumps when you switch tabs.
+
 ## [1.1.0] - 2026-11-30
 
 ### Added
