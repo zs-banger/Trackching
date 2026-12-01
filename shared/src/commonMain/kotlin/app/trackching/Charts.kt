@@ -147,7 +147,7 @@ fun RankedBars(
                     height = 26.dp,
                     modifier = Modifier.weight(1f),
                 ) {
-                    AmountText(row.centavos, AmountKind.Transfer, color = c.onOrange, fontSize = 16.sp)
+                    AmountText(row.centavos, AmountKind.Transfer, color = LocalBarInk.current, fontSize = 16.sp)
                 }
                 Text(
                     "${percents[i]}%",
