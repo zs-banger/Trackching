@@ -3,6 +3,7 @@ package app.trackching
 import app.trackching.db.MonthTotals
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.datetime.LocalDate
 
 class CategorySharesTest {
 
@@ -55,4 +56,12 @@ class CategorySharesTest {
         assertEquals("40%", shareLabel(groups[0].total, allTotal(groups)))
         assertEquals("30%", shareLabel(groups[0].subs[0].total, allTotal(groups)))
     }
+
+    @Test
+    fun sinceSaysTheMonthThisYear() =
+        assertEquals("JUNE", sinceLabel(LocalDate(2026, 6, 14), LocalDate(2026, 12, 1)))
+
+    @Test
+    fun sinceAddsTheYearForAnEarlierYear() =
+        assertEquals("NOVEMBER 2025", sinceLabel(LocalDate(2025, 11, 3), LocalDate(2026, 12, 1)))
 }

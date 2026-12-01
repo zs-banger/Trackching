@@ -111,7 +111,7 @@ fun CreditScreen(
                 shown(formatAmount(left.left, AmountKind.Transfer)),
                 color = c.ink, fontSize = 32.sp, fontFamily = TrackchingTheme.fonts.condensed, fontWeight = FontWeight.ExtraBold,
             )
-            Box(Modifier.fillMaxWidth().height(8.dp).background(c.track)) {
+            Box(Modifier.fillMaxWidth().height(8.dp).barTrack()) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(left.paidShare).background(c.orange))
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

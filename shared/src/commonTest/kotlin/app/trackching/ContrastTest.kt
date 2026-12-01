@@ -34,7 +34,7 @@ class ContrastTest {
             listOf(
                 Triple("onBlue on blue", c.onBlue, c.blue),
                 Triple("onOrange on orange", c.onOrange, c.orange),
-                Triple("onOrange on track", c.onOrange, c.track),
+                Triple("onTrack on track", c.onTrack, c.track), // P7-5: white amounts on the black part of a bar
                 Triple("onBlue on alert", c.onBlue, c.alert),
             )
         val failing = pairs.filter { (_, fg, bg) -> contrastRatio(fg, bg) < MinTextContrast }.map { it.first }

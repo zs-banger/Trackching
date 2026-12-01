@@ -22,12 +22,16 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -164,9 +168,22 @@ fun OffsetBlock(
     )
 }
 
+/** P7-5: the empty part of every bar: black, with an orange outline. */
+@Composable
+fun Modifier.barTrack(): Modifier {
+    val c = TrackchingTheme.colors
+    return this.background(c.track).border(1.5.dp, c.orange)
+}
+
 /**
- * A share bar: orange fill over a light track, with a blue edge.
- * `fraction` is 0f to 1f. Put the amount (and anything else) in `content`.
+ * The text color inside a [Bar]: dark over the orange fill, white over the black track.
+ * Use it for the amount in a bar's `content`, so it stays readable on both parts.
+ */
+val LocalBarInk = staticCompositionLocalOf { Color(0xFF111111) }
+
+/**
+ * A share bar: orange fill over a black track with an orange outline, and a blue edge.
+ * `fraction` is 0f to 1f. Put the amount (and anything else) in `content`, colored with [LocalBarInk].
  * `held` is the striped end of the fill: the part of it that's held for others (P3-10), 0f to 1f of the fill.
  */
 @Composable
@@ -203,7 +220,7 @@ fun Bar(
                 .fillMaxWidth()
                 .heightIn(min = height)
                 .offsetShadow(c.blue, x = 7.dp, y = 6.dp)
-                .background(c.track),
+                .barTrack(),
         ) {
             // The fill takes the bar's size, whatever the content row below makes it.
             Box(Modifier.matchParentSize()) {
@@ -213,12 +230,33 @@ fun Bar(
                     if (striped > 0f) Box(Modifier.fillMaxHeight().weight(striped).heldStripes(c.orange, c.track))
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = height).padding(horizontal = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                content = content,
-            )
+            // P7-5: the content is drawn twice. The first copy, white, shows only over the black track.
+            // The second, dark, shows only over the fill. TalkBack reads the first copy only.
+            val split = fraction.coerceIn(0f, 1f)
+            CompositionLocalProvider(LocalBarInk provides c.onTrack) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = height)
+                        .drawWithContent { clipRect(left = size.width * split) { this@drawWithContent.drawContent() } }
+                        .padding(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = content,
+                )
+            }
+            CompositionLocalProvider(LocalBarInk provides c.onOrange) {
+                Row(
+                    Modifier
+                        .matchParentSize()
+                        .clearAndSetSemantics { }
+                        .drawWithContent { clipRect(right = size.width * split) { this@drawWithContent.drawContent() } }
+                        .padding(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = content,
+                )
+            }
         }
     }
 }

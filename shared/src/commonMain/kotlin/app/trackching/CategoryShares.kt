@@ -1,5 +1,7 @@
 package app.trackching
 
+import kotlinx.datetime.LocalDate
+
 /** What the bottom of Categories says the shares count. */
 const val SharesExplained = "Shares count everything you've logged since your first transaction, not just this month."
 
@@ -20,3 +22,10 @@ fun shareFraction(part: Long, all: Long): Float =
 
 /** Everything logged on one kind, summed over every main (subs included). Negatives count as 0. */
 fun allTotal(groups: List<CategoryGroup>): Long = groups.sumOf { maxOf(it.total, 0L) }
+
+/**
+ * P7-7: when the shares start counting, for "OF ALL SPENDING SINCE JUNE".
+ * Just the month in the same year as [today], with the year added otherwise ("JUNE 2025").
+ */
+fun sinceLabel(first: LocalDate, today: LocalDate): String =
+    if (first.year == today.year) first.month.name else "${first.month.name} ${first.year}"
